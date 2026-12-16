@@ -1,0 +1,62 @@
+{% extends "patient/base.html" %}
+{% block title %}Patient Profile{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="max-width:520px;">
+    <h3 style="margin:0 0 16px; font-size:18px;">Account Details</h3>
+    <form id="patProfileForm">
+        <div class="form-group">
+            <label for="ppName">Full Name</label>
+            <input type="text" id="ppName" class="form-control" value="{{ patient.full_name }}" required>
+        </div>
+        <div class="form-group">
+            <label for="ppEmail">Email</label>
+            <input type="email" id="ppEmail" class="form-control" value="{{ patient.email }}" disabled>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+                <label for="ppCity">City</label>
+                <input type="text" id="ppCity" class="form-control" value="{{ patient.city or '' }}">
+            </div>
+            <div class="form-group">
+                <label for="ppLocality">Locality</label>
+                <input type="text" id="ppLocality" class="form-control" value="{{ patient.locality or '' }}">
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="ppPhone">Contact Number</label>
+            <input type="text" id="ppPhone" class="form-control" value="{{ patient.phone or '' }}">
+        </div>
+        <div class="form-group">
+            <label for="ppPass">New Password (optional)</label>
+            <input type="password" id="ppPass" class="form-control" minlength="6" placeholder="Leave blank to keep current">
+        </div>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("patProfileForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+        await window.opFetch("/patient/api/profile", {
+            method: "PUT",
+            body: {
+                full_name: document.getElementById("ppName").value.trim(),
+                city: document.getElementById("ppCity").value.trim(),
+                locality: document.getElementById("ppLocality").value.trim(),
+                phone: document.getElementById("ppPhone").value.trim(),
+                new_password: document.getElementById("ppPass").value
+            }
+        });
+        window.showOpToast("Profile updated.", "success");
+        document.getElementById("ppPass").value = "";
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+});
+</script>
+{% endblock %}

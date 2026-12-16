@@ -1,0 +1,158 @@
+{% extends "hospital/base.html" %}
+{% block title %}Dashboard – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}{{ admin.hospital_name }} &ndash; Operations Dashboard{% endblock %}
+
+{% block content %}
+<!-- KPI Grid -->
+<div class="kpi-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:16px; margin-bottom:22px;">
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Today's Patients</div>
+        <div class="kpi-value" id="kpiTodaysPatients">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Patients Waiting</div>
+        <div class="kpi-value" id="kpiWaiting" style="color:var(--amber);">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">In Consultation</div>
+        <div class="kpi-value" id="kpiInConsult" style="color:var(--accent-primary);">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Completed Consultations</div>
+        <div class="kpi-value" id="kpiCompleted" style="color:var(--mint);">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Active Doctors</div>
+        <div class="kpi-value" id="kpiActiveDoctors">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Consultation Services</div>
+        <div class="kpi-value" id="kpiServices">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Consultation Rooms</div>
+        <div class="kpi-value" id="kpiRooms">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Average Waiting Time</div>
+        <div class="kpi-value" id="kpiAvgWait" style="font-size:20px;">Not available</div>
+    </div>
+</div>
+
+<!-- First-Time Empty State / Welcome Banner -->
+<div class="glass-card" id="welcomeBanner" style="margin-bottom:22px; display:none; padding:28px;">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:18px;">
+        <div>
+            <span class="badge badge-purple" style="margin-bottom:10px;">Workspace Ready</span>
+            <h2 style="margin:0 0 8px; font-size:22px;">Welcome to {{ admin.hospital_name }}</h2>
+            <p style="margin:0; color:var(--text-secondary); max-width:680px;">
+                Your {{ admin.org_type | lower }} workspace is ready. Add your consultation services and doctors to begin managing patient queues.
+            </p>
+        </div>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:20px;">
+        <a href="/hospital/services" class="btn btn-primary">Add Consultation Service</a>
+        <a href="/hospital/doctors" class="btn btn-secondary">Add Doctor</a>
+        <a href="/hospital/rooms" class="btn btn-secondary">Add Consultation Room</a>
+        <a href="/hospital/settings" class="btn btn-secondary">Configure Working Hours</a>
+        <a href="/hospital/register-patient" class="btn btn-secondary">Register First Patient</a>
+    </div>
+</div>
+
+<!-- Quick Actions Bar (shown once setup has started) -->
+<div class="glass-card" id="quickActionsBar" style="margin-bottom:22px; display:none; padding:16px 20px;">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+        <div style="font-weight:600; font-size:14px;">Quick Operations</div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <a href="/hospital/register-patient" class="btn btn-primary btn-sm">+ Register Walk-In Patient</a>
+            <a href="/hospital/live-queue" class="btn btn-secondary btn-sm">Manage Live Queue</a>
+            <a href="/hospital/services" class="btn btn-secondary btn-sm">Add Service</a>
+            <a href="/hospital/doctors" class="btn btn-secondary btn-sm">Add Doctor</a>
+            <a href="/hospital/rooms" class="btn btn-secondary btn-sm">Add Room</a>
+        </div>
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
+    <!-- Service Queue Breakdown -->
+    <div class="glass-card">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="margin:0; font-size:16px;">Consultation Services Today</h3>
+            <a href="/hospital/services" style="font-size:12.5px; color:var(--accent-primary); text-decoration:none;">Manage &rarr;</a>
+        </div>
+        <div id="servicesSummaryBody">
+            <p style="color:var(--text-muted); font-size:13.5px;">No consultation services configured yet.</p>
+        </div>
+    </div>
+
+    <!-- Recent Tokens Today -->
+    <div class="glass-card">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="margin:0; font-size:16px;">Recent Patient Tokens Today</h3>
+            <a href="/hospital/live-queue" style="font-size:12.5px; color:var(--accent-primary); text-decoration:none;">Live Queue &rarr;</a>
+        </div>
+        <div id="recentTokensBody">
+            <p style="color:var(--text-muted); font-size:13.5px;">No patients registered today yet.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadHospitalDashboard() {
+    try {
+        var data = await window.opFetch("/hospital/api/dashboard");
+        var k = data.kpis;
+        document.getElementById("kpiTodaysPatients").textContent = k.todays_patients;
+        document.getElementById("kpiWaiting").textContent = k.waiting;
+        document.getElementById("kpiInConsult").textContent = k.in_consultation;
+        document.getElementById("kpiCompleted").textContent = k.completed;
+        document.getElementById("kpiActiveDoctors").textContent = k.active_doctors;
+        document.getElementById("kpiServices").textContent = k.services_count;
+        document.getElementById("kpiRooms").textContent = k.rooms_count;
+        document.getElementById("kpiAvgWait").textContent =
+            k.avg_wait_mins !== null && k.avg_wait_mins !== undefined
+                ? k.avg_wait_mins + " mins"
+                : "Not available";
+
+        var isEmpty = k.services_count === 0 && k.active_doctors === 0 && k.todays_patients === 0;
+        document.getElementById("welcomeBanner").style.display = isEmpty ? "block" : "none";
+        document.getElementById("quickActionsBar").style.display = isEmpty ? "none" : "block";
+
+        var svcEl = document.getElementById("servicesSummaryBody");
+        if (!data.services_summary || data.services_summary.length === 0) {
+            svcEl.innerHTML = '<p style="color:var(--text-muted); font-size:13.5px;">No consultation services configured yet. Click <strong>Add Consultation Service</strong> to get started.</p>';
+        } else {
+            svcEl.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Service</th><th>Waiting</th><th>In Consult</th><th>Completed</th></tr></thead><tbody>' +
+                data.services_summary.map(function (s) {
+                    return '<tr><td><strong>' + window.escapeHtml(s.service_name) + '</strong><div style="font-size:11.5px; color:var(--text-muted);">Est. ' + s.expected_duration_mins + 'm/patient</div></td>' +
+                        '<td>' + s.waiting_count + '</td>' +
+                        '<td>' + s.in_consultation_count + '</td>' +
+                        '<td>' + s.completed_today_count + '</td></tr>';
+                }).join("") +
+                '</tbody></table></div>';
+        }
+
+        var tokEl = document.getElementById("recentTokensBody");
+        if (!data.recent_tokens || data.recent_tokens.length === 0) {
+            tokEl.innerHTML = '<p style="color:var(--text-muted); font-size:13.5px;">No patients registered today yet.</p>';
+        } else {
+            tokEl.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Token</th><th>Patient</th><th>Service</th><th>Status</th></tr></thead><tbody>' +
+                data.recent_tokens.map(function (t) {
+                    return '<tr><td><strong>' + window.escapeHtml(t.token_number) + '</strong></td>' +
+                        '<td>' + window.escapeHtml(t.patient_name) + '</td>' +
+                        '<td>' + window.escapeHtml(t.service_name) + '</td>' +
+                        '<td><span class="badge ' + window.statusBadgeClass(t.status) + '">' + window.escapeHtml(t.status) + '</span></td></tr>';
+                }).join("") +
+                '</tbody></table></div>';
+        }
+    } catch (err) {
+        window.showOpToast(err.message || "Failed to load dashboard.", "error");
+    }
+}
+
+loadHospitalDashboard();
+setInterval(loadHospitalDashboard, 6000);
+</script>
+{% endblock %}

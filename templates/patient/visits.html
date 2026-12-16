@@ -1,0 +1,42 @@
+{% extends "patient/base.html" %}
+{% block title %}My Visits{% endblock %}
+{% block page_title %}My Visits{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <h3 style="margin:0 0 12px; font-size:18px;">Your Linked Clinic &amp; Hospital Visits</h3>
+    <div id="myVisitsBody">
+        <p style="color:var(--text-muted); font-size:13.5px;">Loading your visits...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadVisits() {
+    try {
+        var res = await window.opFetch("/patient/api/my-visits");
+        var el = document.getElementById("myVisitsBody");
+        if (!res.visits || res.visits.length === 0) {
+            el.innerHTML = '<p style="color:var(--text-muted); font-size:14px;">No visits linked to your account yet. When registering at a clinic desk, share your account email or use <strong>Track My Token</strong> with your tracking code.</p>';
+            return;
+        }
+        el.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Token</th><th>Hospital / Clinic</th><th>Service</th><th>Doctor</th><th>Status</th></tr></thead><tbody>' +
+            res.visits.map(function (v) {
+                return '<tr>' +
+                    '<td>' + window.escapeHtml(v.operating_date) + '</td>' +
+                    '<td><strong>' + window.escapeHtml(v.token_number) + '</strong><div style="font-size:11px; color:var(--text-muted);">' + window.escapeHtml(v.tracking_code) + '</div></td>' +
+                    '<td>' + window.escapeHtml(v.hospital_name) + '<div style="font-size:11.5px; color:var(--text-muted);">' + window.escapeHtml(v.locality) + ', ' + window.escapeHtml(v.city) + '</div></td>' +
+                    '<td>' + window.escapeHtml(v.service_name) + '</td>' +
+                    '<td>' + window.escapeHtml(v.assigned_doctor_name || "-") + '</td>' +
+                    '<td><span class="badge ' + window.statusBadgeClass(v.status) + '">' + window.escapeHtml(v.status) + '</span></td>' +
+                    '</tr>';
+            }).join("") +
+            '</tbody></table></div>';
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+}
+loadVisits();
+</script>
+{% endblock %}

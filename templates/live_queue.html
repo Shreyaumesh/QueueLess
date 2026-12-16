@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Live Queue{% endblock %}
+{% block page_title %}Live Queue Monitor{% endblock %}
+
+{% block content %}
+{% if current_user and current_user.role in ('ADMIN', 'STAFF') %}
+<div class="card">
+    <div class="card-header" style="margin-bottom:10px;">
+        <div>
+            <div class="card-title">Staff &amp; Counter Dispatch</div>
+            <div class="card-subtitle" id="staffCounterLabel">Select a counter to call the next waiting token.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <select id="dispatchCounterSelect" class="form-control" style="width:220px;"></select>
+            <button type="button" class="btn btn-primary" id="callNextBtn">Call Next Token</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="audioToggleBtn">Audio: Off</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Active Counters Board -->
+<section>
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <h2 style="font-size:15px; font-weight:600;">Active Service Counters</h2>
+        <span style="font-size:12px; color:#64748b;" id="queueLastUpdated">Auto-refreshing every 5s</span>
+    </div>
+    <div class="counter-grid" id="liveCounterCards"></div>
+</section>
+
+<!-- Active Queue Table -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Active Queue (FIFO Ordering)</div>
+            <div class="card-subtitle">Ordered by creation timestamp and token ID tie-breaker</div>
+        </div>
+        <div class="table-filters">
+            <input type="text" id="queueSearchInput" class="form-control" style="width:200px;" placeholder="Search token or customer...">
+            <select id="queueStatusFilter" class="form-control" style="width:150px;">
+                <option value="ALL">All Active</option>
+                <option value="WAITING">WAITING</option>
+                <option value="CALLED">CALLED</option>
+                <option value="SERVING">SERVING</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshQueueBtn">Refresh Now</button>
+        </div>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Token #</th>
+                    <th>Customer</th>
+                    <th>Service</th>
+                    <th>Counter</th>
+                    <th>Generated At</th>
+                    <th>Status</th>
+                    <th>Wait Time</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="liveQueueTableBody">
+                <tr><td colspan="8" class="empty-state">Loading queue...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/queue.js') }}"></script>
+{% endblock %}

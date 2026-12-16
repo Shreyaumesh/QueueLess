@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waiting Room Display – QueueLess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script>document.documentElement.setAttribute("data-theme", localStorage.getItem("queueless-theme") || "dark");</script>
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+<div style="position:relative; z-index:1; max-width:1280px; margin:0 auto; padding:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:22px;">
+        <div>
+            <h1 style="font-size:26px; font-weight:800;">QueueLess – Live Waiting Room Display</h1>
+            <div style="font-size:13.5px; color:var(--text-secondary);">Auto-refreshes every 5 seconds • Public anonymized token display</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <span class="live-pill"><span class="live-dot"></span> Live</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="dispAudioBtn">Audio: Off</button>
+            <a href="/track" class="btn btn-primary btn-sm">Track My Token</a>
+            <a href="/dashboard" class="btn btn-secondary btn-sm">Dashboard</a>
+        </div>
+    </div>
+
+    <h2 style="font-size:15px; font-weight:700; margin-bottom:12px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.05em;">Now Serving / Called</h2>
+    <div class="counter-grid" id="dispCounters" style="margin-bottom:24px;"></div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Upcoming Waiting Tokens</div>
+            <div class="card-subtitle">Ordered by Priority &amp; FIFO Arrival</div>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>Token Number</th><th>Service</th><th>Priority</th><th>Est. Wait</th></tr></thead>
+                <tbody id="dispWaitingBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+let dispAudio = false;
+let lastCalledSet = new Set();
+
+document.getElementById("dispAudioBtn").addEventListener("click", () => {
+    dispAudio = !dispAudio;
+    document.getElementById("dispAudioBtn").textContent = dispAudio ? "Audio: On" : "Audio: Off";
+});
+
+async function refreshDisplay() {
+    const res = await fetch("/api/queue/display");
+    const data = await res.json();
+    const counters = data.counters || [];
+    const waiting = data.waiting || [];
+
+    document.getElementById("dispCounters").innerHTML = counters.map(c => `
+        <div class="counter-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>${c.counter_name}</strong>
+                <span class="badge ${c.active_token_number ? 'badge-serving' : 'badge-active'}">${c.active_token_status || 'IDLE'}</span>
+            </div>
+            <div style="font-size:12px; color:var(--text-secondary);">${c.service_name || 'General'}</div>
+            <div class="counter-token-display">${c.active_token_number || '—'}</div>
+        </div>
+    `).join("");
+
+    if (dispAudio && "speechSynthesis" in window) {
+        counters.forEach(c => {
+            if (c.active_token_status === "CALLED" && c.active_token_number) {
+                const key = `${c.counter_name}-${c.active_token_number}`;
+                if (!lastCalledSet.has(key)) {
+                    lastCalledSet.add(key);
+                    window.speechSynthesis.speak(new SpeechSynthesisUtterance(`Token ${c.active_token_number}, please proceed to ${c.counter_name}`));
+                }
+            }
+        });
+    }
+
+    const tbody = document.getElementById("dispWaitingBody");
+    tbody.innerHTML = waiting.length
+        ? waiting.map(w => `
+            <tr>
+                <td><strong style="font-size:16px;">${w.token_number}</strong></td>
+                <td>${w.service_name}</td>
+                <td>${w.priority_level === 2 ? '<span class="badge badge-cancelled">URGENT</span>' : (w.priority_level === 1 ? '<span class="badge badge-waiting">SENIOR</span>' : '<span class="badge badge-skipped">NORMAL</span>')}</td>
+                <td>${w.estimated_wait_mins != null ? '~' + Math.round(w.estimated_wait_mins) + ' min' : '—'}</td>
+            </tr>
+        `).join("")
+        : `<tr><td colspan="4" class="empty-state">No waiting tokens right now.</td></tr>`;
+}
+
+refreshDisplay();
+setInterval(refreshDisplay, 5000);
+</script>
+</body>
+</html>

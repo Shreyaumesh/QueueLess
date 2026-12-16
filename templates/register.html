@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register – QueueLess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script>
+        document.documentElement.setAttribute("data-theme", localStorage.getItem("queueless-theme") || "dark");
+    </script>
+</head>
+<body class="auth-page">
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="auth-brand-left">
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <defs>
+                    <linearGradient id="qlRegGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#7C3AED"/>
+                        <stop offset="100%" stop-color="#3B82F6"/>
+                    </linearGradient>
+                </defs>
+                <rect width="36" height="36" rx="10" fill="url(#qlRegGrad)"/>
+                <path d="M11 13H25M11 18H21M11 23H17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="23" r="3.5" fill="#34D399"/>
+            </svg>
+            <div>
+                <h1>Create Account</h1>
+                <div style="font-size:12px; color:var(--text-secondary);">Register as a QueueLess Customer</div>
+            </div>
+        </div>
+        <button type="button" class="theme-toggle-btn" id="authThemeBtn" title="Switch Theme" aria-label="Toggle theme">&#9788;</button>
+    </div>
+
+    <div id="regAlert" class="alert alert-error"></div>
+    <div id="regSuccess" class="alert alert-success"></div>
+
+    <form id="registerForm">
+        <div class="form-group">
+            <label for="full_name">Full Name</label>
+            <input type="text" id="full_name" class="form-control" placeholder="e.g., Riya Sharma" required>
+        </div>
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" placeholder="riya@example.com" required>
+        </div>
+        <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="text" id="phone" class="form-control" placeholder="98XXXXXXXX">
+        </div>
+        <div class="form-group">
+            <label for="password">Password (min 6 characters)</label>
+            <input type="password" id="password" class="form-control" minlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">Register</button>
+    </form>
+
+    <p style="margin-top:14px; font-size:13px; text-align:center; color:var(--text-secondary);">
+        Already registered? <a href="/login">Sign in</a>
+    </p>
+    <p style="margin-top:8px; font-size:12.5px; text-align:center;">
+        <a href="/" style="color:var(--accent-primary); text-decoration:none; font-weight:600;">&larr; Back to QueueLess Landing Page</a>
+    </p>
+</div>
+
+<script>
+document.getElementById("authThemeBtn")?.addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("queueless-theme", next);
+});
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("regAlert");
+    const okEl = document.getElementById("regSuccess");
+    errEl.classList.remove("show");
+    okEl.classList.remove("show");
+
+    const payload = {
+        full_name: document.getElementById("full_name").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        password: document.getElementById("password").value
+    };
+
+    const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        errEl.textContent = data.error || "Registration failed.";
+        errEl.classList.add("show");
+        return;
+    }
+    okEl.textContent = data.message + " Redirecting to login...";
+    okEl.classList.add("show");
+    setTimeout(() => { window.location.href = "/login"; }, 1200);
+});
+</script>
+</body>
+</html>

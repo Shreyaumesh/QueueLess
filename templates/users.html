@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; Roles{% endblock %}
+{% block page_title %}Users &amp; Role Management{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Create User / Staff Account</div>
+            <div class="card-subtitle">Administrator-only user provisioning with PBKDF2 password hashing</div>
+        </div>
+    </div>
+    <form id="createUserForm" class="form-grid" style="align-items:end;">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="uName">Full Name</label>
+            <input type="text" id="uName" class="form-control" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="uEmail">Email</label>
+            <input type="email" id="uEmail" class="form-control" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="uPhone">Phone</label>
+            <input type="text" id="uPhone" class="form-control">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="uRole">Role</label>
+            <select id="uRole" class="form-control">
+                <option value="STAFF">STAFF</option>
+                <option value="CUSTOMER">CUSTOMER</option>
+                <option value="ADMIN">ADMIN</option>
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="uPass">Password</label>
+            <input type="password" id="uPass" class="form-control" minlength="6" required>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%; height:38px;">Create User</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">Registered Accounts</div>
+        <div class="table-filters">
+            <input type="text" id="userSearchInput" class="form-control" style="width:200px;" placeholder="Search name or email...">
+            <select id="userRoleFilter" class="form-control" style="width:150px;">
+                <option value="">All Roles</option>
+                <option value="ADMIN">ADMIN</option>
+                <option value="STAFF">STAFF</option>
+                <option value="CUSTOMER">CUSTOMER</option>
+            </select>
+        </div>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="usersTableBody">
+                <tr><td colspan="7" class="empty-state">Loading users...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadUsers() {
+    const search = document.getElementById("userSearchInput").value.trim();
+    const role = document.getElementById("userRoleFilter").value;
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    if (role) params.set("role", role);
+
+    try {
+        const data = await apiFetch(`/api/users?${params.toString()}`);
+        const rows = data.users || [];
+        const tbody = document.getElementById("usersTableBody");
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No users found.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(u => `
+            <tr>
+                <td>#${u.user_id}</td>
+                <td><strong>${escapeHtml(u.full_name)}</strong></td>
+                <td>${escapeHtml(u.email)}</td>
+                <td>${escapeHtml(u.phone || "—")}</td>
+                <td><span class="badge badge-called">${escapeHtml(u.role)}</span></td>
+                <td>${u.is_active ? '<span class="badge badge-active">ACTIVE</span>' : '<span class="badge badge-inactive">INACTIVE</span>'}</td>
+                <td>
+                    <button class="btn ${u.is_active ? "btn-secondary" : "btn-success"} btn-sm"
+                            onclick="toggleUser(${u.user_id}, ${u.is_active ? 0 : 1})">
+                        ${u.is_active ? "Deactivate" : "Activate"}
+                    </button>
+                </td>
+            </tr>
+        `).join("");
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+async function toggleUser(userId, newState) {
+    try {
+        const res = await apiFetch(`/api/users/${userId}`, {
+            method: "PUT",
+            body: JSON.stringify({ is_active: newState }),
+        });
+        showToast(res.message, "success");
+        await loadUsers();
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadUsers();
+    document.getElementById("userSearchInput").addEventListener("input", loadUsers);
+    document.getElementById("userRoleFilter").addEventListener("change", loadUsers);
+
+    document.getElementById("createUserForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+            const res = await apiFetch("/api/users", {
+                method: "POST",
+                body: JSON.stringify({
+                    full_name: document.getElementById("uName").value.trim(),
+                    email: document.getElementById("uEmail").value.trim(),
+                    phone: document.getElementById("uPhone").value.trim(),
+                    role: document.getElementById("uRole").value,
+                    password: document.getElementById("uPass").value,
+                }),
+            });
+            showToast(res.message, "success");
+            e.target.reset();
+            await loadUsers();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+});
+</script>
+{% endblock %}

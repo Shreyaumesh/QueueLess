@@ -1,0 +1,160 @@
+{% extends "patient/base.html" %}
+{% block title %}Find Hospitals &amp; Clinics{% endblock %}
+{% block page_title %}Find Hospitals &amp; Clinics{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="margin-bottom:22px; padding:26px;">
+    <h2 style="margin:0 0 6px; font-size:24px;">Find a hospital or clinic near you</h2>
+    <p style="margin:0 0 18px; color:var(--text-secondary); font-size:14.5px;">
+        Check live queues and estimated waiting times before planning your visit.
+    </p>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+        <input type="search" id="searchQuery" class="form-control" placeholder="Search clinic, hospital, city, locality, or service...">
+        <select id="filterOrgType" class="form-control">
+            <option value="">All Organizations</option>
+            <option value="Clinic">Clinics Only</option>
+            <option value="Hospital">Hospitals Only</option>
+        </select>
+        <input type="text" id="filterService" class="form-control" placeholder="Filter by service (e.g., General)">
+        <select id="filterMaxWait" class="form-control">
+            <option value="">Any Estimated Wait</option>
+            <option value="15">Under 15 mins</option>
+            <option value="30">Under 30 mins</option>
+            <option value="60">Under 60 mins</option>
+        </select>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:18px; margin-top:14px; align-items:center;">
+        <label style="display:flex; align-items:center; gap:7px; font-size:13.5px; cursor:pointer;">
+            <input type="checkbox" id="filterOpenOnly"> Currently Open Only
+        </label>
+        <label style="display:flex; align-items:center; gap:7px; font-size:13.5px; cursor:pointer;">
+            <input type="checkbox" id="filterDocAvail"> Doctor Available Now
+        </label>
+        <button type="button" class="btn btn-primary btn-sm" id="searchBtn">Search</button>
+    </div>
+</div>
+
+<div id="hospitalsContainer" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:20px;">
+    <div class="glass-card" style="grid-column:1/-1; text-align:center; padding:36px; color:var(--text-muted);">
+        Loading registered hospitals and clinics...
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var selectedServicesMap = {};
+
+function renderHospitalCard(h) {
+    var hasServices = h.services && h.services.length > 0;
+    var activeSvc = null;
+    if (hasServices) {
+        var chosenId = selectedServicesMap[h.hospital_id];
+        activeSvc = h.services.find(function (s) { return String(s.service_id) === String(chosenId); }) || h.services[0];
+    }
+
+    var svcSelector = "";
+    if (hasServices && h.services.length > 1) {
+        svcSelector = '<div style="margin:12px 0 8px;">' +
+            '<label style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">Select Consultation Service</label>' +
+            '<select class="form-control" style="padding:6px 10px; font-size:13px;" onchange="onCardServiceChange(' + h.hospital_id + ', this.value)">' +
+            h.services.map(function (s) {
+                return '<option value="' + s.service_id + '"' + (activeSvc && s.service_id === activeSvc.service_id ? ' selected' : '') + '>' + window.escapeHtml(s.service_name) + '</option>';
+            }).join("") +
+            '</select></div>';
+    } else if (hasServices) {
+        svcSelector = '<div style="margin:10px 0 6px; font-size:13px;">Service: <strong>' + window.escapeHtml(activeSvc.service_name) + '</strong></div>';
+    }
+
+    var queueBox = "";
+    if (!hasServices) {
+        queueBox = '<div style="padding:14px; border-radius:12px; background:var(--glass-panel); color:var(--text-muted); font-size:13px; margin:12px 0;">No consultation services configured yet.</div>';
+    } else if (activeSvc) {
+        var waitDisplay = activeSvc.predicted_wait_mins !== null
+            ? ('~' + activeSvc.predicted_wait_mins + ' mins')
+            : window.escapeHtml(activeSvc.status_label || "Doctor currently unavailable");
+        queueBox = '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:12px 0; padding:12px; border-radius:12px; background:var(--glass-panel); border:1px solid var(--border-glass); text-align:center;">' +
+            '<div><div style="font-size:11px; color:var(--text-muted);">People Waiting</div><div style="font-size:19px; font-weight:700; color:var(--amber);">' + activeSvc.waiting_count + '</div></div>' +
+            '<div><div style="font-size:11px; color:var(--text-muted);">Doctors Active</div><div style="font-size:19px; font-weight:700; color:var(--mint);">' + activeSvc.active_doctors + '</div></div>' +
+            '<div><div style="font-size:11px; color:var(--text-muted);">Estimated Wait</div><div style="font-size:13.5px; font-weight:700; color:var(--text-primary); margin-top:3px;">' + waitDisplay + '</div></div>' +
+            '</div>';
+    }
+
+    var detailHref = "/patient/hospital/" + h.hospital_id + (activeSvc ? ("?service_id=" + activeSvc.service_id) : "");
+
+    return '<article class="glass-card" style="display:flex; flex-direction:column; justify-content:space-between;">' +
+        '<div>' +
+            '<div style="display:flex; justify-content:space-between; align-items:start; gap:10px;">' +
+                '<div>' +
+                    '<span class="badge ' + (h.org_type === 'Hospital' ? 'badge-blue' : 'badge-purple') + '">' + window.escapeHtml(h.org_type) + '</span>' +
+                    '<h3 style="margin:8px 0 4px; font-size:19px;">' + window.escapeHtml(h.name) + '</h3>' +
+                '</div>' +
+                '<span class="badge ' + (h.is_open ? 'badge-green' : 'badge-red') + '">' + (h.is_open ? 'Currently Open' : 'Closed') + '</span>' +
+            '</div>' +
+            '<div style="font-size:13px; color:var(--text-secondary);">' + window.escapeHtml(h.locality) + ', ' + window.escapeHtml(h.city) + '</div>' +
+            '<div style="font-size:12px; color:var(--text-muted); margin-top:2px;">' + window.escapeHtml(h.address) + ' &bull; Hours: ' + window.escapeHtml(h.opening_time) + ' - ' + window.escapeHtml(h.closing_time) + '</div>' +
+            svcSelector +
+            queueBox +
+        '</div>' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px;">' +
+            '<span style="font-size:11.5px; color:var(--text-muted);">Updated ' + window.escapeHtml((h.last_updated || "").slice(11, 19)) + '</span>' +
+            '<a href="' + detailHref + '" class="btn btn-primary btn-sm" style="text-decoration:none;">View Live Queue</a>' +
+        '</div>' +
+        '</article>';
+}
+
+window.onCardServiceChange = function (hospitalId, serviceId) {
+    selectedServicesMap[hospitalId] = serviceId;
+    loadHospitals();
+};
+
+async function loadHospitals() {
+    var params = new URLSearchParams();
+    var q = document.getElementById("searchQuery").value.trim();
+    var ot = document.getElementById("filterOrgType").value;
+    var sv = document.getElementById("filterService").value.trim();
+    var mw = document.getElementById("filterMaxWait").value;
+    if (q) params.set("q", q);
+    if (ot) params.set("org_type", ot);
+    if (sv) params.set("service", sv);
+    if (mw) params.set("max_wait", mw);
+    if (document.getElementById("filterOpenOnly").checked) params.set("open_only", "1");
+    if (document.getElementById("filterDocAvail").checked) params.set("doctor_available", "1");
+
+    try {
+        var res = await window.opFetch("/patient/api/hospitals?" + params.toString());
+        var container = document.getElementById("hospitalsContainer");
+        if (res.total_registered === 0) {
+            container.innerHTML = '<div class="glass-card" style="grid-column:1/-1; text-align:center; padding:42px;">' +
+                '<h3 style="margin:0 0 8px;">No hospitals or clinics have registered yet.</h3>' +
+                '<p style="margin:0; color:var(--text-secondary);">Once a local clinic or hospital registers on QueueLess, it will appear here with live queue counts.</p>' +
+                '</div>';
+            return;
+        }
+        if (!res.hospitals || res.hospitals.length === 0) {
+            container.innerHTML = '<div class="glass-card" style="grid-column:1/-1; text-align:center; padding:42px;">' +
+                '<h3 style="margin:0 0 8px;">No matching hospitals or clinics found</h3>' +
+                '<p style="margin:0; color:var(--text-secondary);">Try clearing some filters or searching by a different city or locality.</p>' +
+                '</div>';
+            return;
+        }
+        container.innerHTML = res.hospitals.map(renderHospitalCard).join("");
+    } catch (err) {
+        window.showOpToast(err.message || "Failed to load hospitals.", "error");
+    }
+}
+
+document.getElementById("searchBtn").addEventListener("click", loadHospitals);
+document.getElementById("searchQuery").addEventListener("input", loadHospitals);
+document.getElementById("filterOrgType").addEventListener("change", loadHospitals);
+document.getElementById("filterService").addEventListener("input", loadHospitals);
+document.getElementById("filterMaxWait").addEventListener("change", loadHospitals);
+document.getElementById("filterOpenOnly").addEventListener("change", loadHospitals);
+document.getElementById("filterDocAvail").addEventListener("change", loadHospitals);
+
+loadHospitals();
+setInterval(loadHospitals, 6000);
+</script>
+{% endblock %}

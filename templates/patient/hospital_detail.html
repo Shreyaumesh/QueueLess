@@ -1,0 +1,273 @@
+{% extends "patient/base.html" %}
+{% block title %}Live Clinic Queue{% endblock %}
+{% block page_title %}Live Queue &amp; Crowd Insights{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px;">
+    <a href="/patient/home" style="color:var(--accent-primary); text-decoration:none; font-size:13.5px; font-weight:600;">&larr; Back to All Hospitals &amp; Clinics</a>
+</div>
+
+<div class="glass-card" style="margin-bottom:20px; padding:24px;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:16px;">
+        <div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span class="badge badge-purple" id="detOrgType">Clinic</span>
+                <span class="badge badge-green" id="detOpenBadge">Currently Open</span>
+            </div>
+            <h2 style="margin:10px 0 6px; font-size:26px;" id="detName">Loading...</h2>
+            <div style="color:var(--text-secondary); font-size:14px;" id="detAddress"></div>
+            <div style="color:var(--text-muted); font-size:13px; margin-top:4px;" id="detHours"></div>
+        </div>
+        <div style="min-width:240px;">
+            <label style="font-size:12px; color:var(--text-secondary); display:block; margin-bottom:6px;">Consultation Service</label>
+            <select id="detServiceSelect" class="form-control"></select>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;" id="detLastUpdated">Last updated: -</div>
+        </div>
+    </div>
+</div>
+
+<!-- Live Queue Summary KPIs -->
+<div class="kpi-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px; margin-bottom:20px;">
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">People Waiting</div>
+        <div class="kpi-value" id="detWaiting" style="color:var(--amber);">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Doctor Available</div>
+        <div class="kpi-value" id="detDocsAvail" style="color:var(--mint);">0</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Estimated Wait</div>
+        <div class="kpi-value" id="detEstWait" style="font-size:19px;">-</div>
+        <div id="detEstSource" style="font-size:11.5px; color:var(--text-muted); margin-top:4px;"></div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">Current Token</div>
+        <div class="kpi-value" id="detCurrentToken" style="color:var(--accent-primary);">-</div>
+    </div>
+    <div class="glass-card kpi-card">
+        <div class="kpi-label">In Consultation</div>
+        <div class="kpi-value" id="detInConsult">0</div>
+    </div>
+</div>
+
+<div class="glass-card" id="detRecommendationBox" style="margin-bottom:20px; padding:16px 20px;">
+    <div style="font-size:13.5px; color:var(--text-secondary);" id="detRecommendationText">
+        Checking historical crowd patterns...
+    </div>
+    <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+        Note: Queue estimates are approximate and update live. For medical emergencies, seek immediate emergency care without waiting for OPD estimates.
+    </div>
+</div>
+
+<!-- Doctor Availability List -->
+<div class="glass-card" style="margin-bottom:22px;">
+    <h3 style="margin:0 0 12px; font-size:16px;">Doctor Availability</h3>
+    <div id="detDoctorsList">
+        <p style="color:var(--text-muted); font-size:13.5px;">Loading doctor availability...</p>
+    </div>
+</div>
+
+<!-- 4 Patient-Side Graphs -->
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+    <div class="glass-card">
+        <h3 style="margin:0 0 10px; font-size:16px;">Today's Patient Traffic</h3>
+        <div style="height:220px; position:relative;">
+            <canvas id="gTodayTraffic"></canvas>
+            <div id="gTodayEmpty" style="display:none; padding:44px 16px; text-align:center; color:var(--text-muted);">No patient arrivals recorded today yet.</div>
+        </div>
+    </div>
+
+    <div class="glass-card">
+        <h3 style="margin:0 0 10px; font-size:16px;">Current Queue Overview</h3>
+        <div style="height:220px; position:relative;">
+            <canvas id="gQueueOverview"></canvas>
+            <div id="gOverviewEmpty" style="display:none; padding:44px 16px; text-align:center; color:var(--text-muted);">No queue activity today yet.</div>
+        </div>
+    </div>
+
+    <div class="glass-card">
+        <h3 style="margin:0 0 10px; font-size:16px;">Typical Busy Hours</h3>
+        <div style="height:220px; position:relative;">
+            <canvas id="gBusyHours"></canvas>
+            <div id="gBusyEmpty" style="display:none; padding:44px 16px; text-align:center; color:var(--text-muted);">Not enough historical data yet.</div>
+        </div>
+    </div>
+
+    <div class="glass-card">
+        <h3 style="margin:0 0 10px; font-size:16px;">Waiting-Time Trends</h3>
+        <div style="height:220px; position:relative;">
+            <canvas id="gWaitTrends"></canvas>
+            <div id="gWaitEmpty" style="display:none; padding:44px 16px; text-align:center; color:var(--text-muted);">Not enough historical data yet.</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var hospitalId = {{ hospital_id }};
+var urlParams = new URLSearchParams(window.location.search);
+var selectedServiceId = urlParams.get("service_id") || "";
+
+var cToday = null, cOverview = null, cBusy = null, cWait = null;
+
+async function loadHospitalDetail() {
+    try {
+        var qs = selectedServiceId ? ("?service_id=" + encodeURIComponent(selectedServiceId)) : "";
+        var data = await window.opFetch("/patient/api/hospitals/" + hospitalId + qs);
+        var h = data.hospital;
+
+        document.getElementById("detOrgType").textContent = h.org_type;
+        document.getElementById("detName").textContent = h.name;
+        document.getElementById("detAddress").textContent = h.address + " • " + h.locality + ", " + h.city + " • Contact: " + h.phone;
+        document.getElementById("detHours").textContent = "Hours: " + h.opening_time + " – " + h.closing_time + " (" + h.working_days + ")";
+
+        var openBadge = document.getElementById("detOpenBadge");
+        openBadge.textContent = h.is_open ? "Currently Open" : "Closed";
+        openBadge.className = "badge " + (h.is_open ? "badge-green" : "badge-red");
+
+        document.getElementById("detLastUpdated").textContent = "Last updated: " + data.last_updated;
+
+        var sel = document.getElementById("detServiceSelect");
+        if (data.services.length === 0) {
+            sel.innerHTML = '<option value="">No services configured</option>';
+        } else {
+            sel.innerHTML = data.services.map(function (s) {
+                return '<option value="' + s.service_id + '"' + (String(s.service_id) === String(data.selected_service_id) ? ' selected' : '') + '>' + window.escapeHtml(s.service_name) + '</option>';
+            }).join("");
+            selectedServiceId = String(data.selected_service_id || "");
+        }
+
+        var est = data.estimate;
+        if (est) {
+            document.getElementById("detWaiting").textContent = est.waiting_count;
+            document.getElementById("detDocsAvail").textContent = est.active_doctors;
+            document.getElementById("detEstWait").textContent = est.predicted_wait_mins !== null
+                ? ("Approximately " + est.predicted_wait_mins + " minutes")
+                : est.status_label;
+            document.getElementById("detEstSource").textContent = est.predicted_wait_mins !== null
+                ? (est.estimate_source === "historical_median" ? "Based on historical consultation records" : "Based on configured " + est.duration_mins_used + "m duration")
+                : "";
+        } else {
+            document.getElementById("detWaiting").textContent = "0";
+            document.getElementById("detDocsAvail").textContent = "0";
+            document.getElementById("detEstWait").textContent = "No service";
+            document.getElementById("detEstSource").textContent = "";
+        }
+
+        document.getElementById("detCurrentToken").textContent = data.current_token || "-";
+        document.getElementById("detInConsult").textContent = data.queue_overview ? data.queue_overview.in_consultation : 0;
+
+        // Doctors
+        var dEl = document.getElementById("detDoctorsList");
+        if (!data.doctors || data.doctors.length === 0) {
+            dEl.innerHTML = '<p style="color:var(--text-muted); font-size:13.5px;">No doctors assigned to this service yet.</p>';
+        } else {
+            dEl.innerHTML = '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">' +
+                data.doctors.map(function (d) {
+                    return '<div style="padding:12px 14px; border-radius:12px; background:var(--glass-panel); border:1px solid var(--border-glass);">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+                            '<strong>' + window.escapeHtml(d.doctor_name) + '</strong>' +
+                            '<span class="badge ' + window.statusBadgeClass(d.availability_status) + '">' + window.escapeHtml(d.availability_status) + '</span>' +
+                        '</div>' +
+                        '<div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">' + window.escapeHtml(d.specialization) + (d.room_name ? ' &bull; ' + window.escapeHtml(d.room_name) : '') + '</div>' +
+                        '</div>';
+                }).join("") + '</div>';
+        }
+
+        // Recommendation & Graphs
+        var crowd = data.crowd_analysis;
+        var recText = document.getElementById("detRecommendationText");
+        if (crowd && crowd.has_sufficient_history && crowd.recommendation) {
+            recText.innerHTML = '<strong style="color:var(--mint);">Less Crowded Hours Tip:</strong> ' + window.escapeHtml(crowd.recommendation);
+        } else {
+            recText.innerHTML = '<strong>Historical Crowd Insights:</strong> Not enough historical data yet.';
+        }
+
+        // Graph 1: Today's patient traffic
+        if (cToday) cToday.destroy();
+        if (!crowd || !crowd.today_hourly || crowd.today_hourly.length === 0) {
+            document.getElementById("gTodayTraffic").style.display = "none";
+            document.getElementById("gTodayEmpty").style.display = "block";
+        } else {
+            document.getElementById("gTodayTraffic").style.display = "block";
+            document.getElementById("gTodayEmpty").style.display = "none";
+            cToday = new Chart(document.getElementById("gTodayTraffic"), {
+                type: "bar",
+                data: {
+                    labels: crowd.today_hourly.map(function (x) { return x.hour + ":00"; }),
+                    datasets: [{ label: "Arrivals Today", data: crowd.today_hourly.map(function (x) { return x.arrivals; }), backgroundColor: "rgba(56, 189, 248, 0.7)", borderRadius: 6 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+            });
+        }
+
+        // Graph 4: Current Queue Overview
+        if (cOverview) cOverview.destroy();
+        var ov = data.queue_overview || { waiting: 0, in_consultation: 0, completed_today: 0 };
+        if (ov.waiting + ov.in_consultation + ov.completed_today === 0) {
+            document.getElementById("gQueueOverview").style.display = "none";
+            document.getElementById("gOverviewEmpty").style.display = "block";
+        } else {
+            document.getElementById("gQueueOverview").style.display = "block";
+            document.getElementById("gOverviewEmpty").style.display = "none";
+            cOverview = new Chart(document.getElementById("gQueueOverview"), {
+                type: "doughnut",
+                data: {
+                    labels: ["Waiting", "In Consultation", "Completed Today"],
+                    datasets: [{ data: [ov.waiting, ov.in_consultation, ov.completed_today], backgroundColor: ["#FBBF24", "#8B5CF6", "#34D399"] }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Graph 2: Typical Busy Hours
+        if (cBusy) cBusy.destroy();
+        if (!crowd || !crowd.has_sufficient_history || !crowd.typical_busy_hours || crowd.typical_busy_hours.length === 0) {
+            document.getElementById("gBusyHours").style.display = "none";
+            document.getElementById("gBusyEmpty").style.display = "block";
+        } else {
+            document.getElementById("gBusyHours").style.display = "block";
+            document.getElementById("gBusyEmpty").style.display = "none";
+            cBusy = new Chart(document.getElementById("gBusyHours"), {
+                type: "line",
+                data: {
+                    labels: crowd.typical_busy_hours.map(function (x) { return x.hour + ":00"; }),
+                    datasets: [{ label: "Avg Arrivals", data: crowd.typical_busy_hours.map(function (x) { return x.avg_arrivals; }), borderColor: "#8B5CF6", backgroundColor: "rgba(139, 92, 246, 0.16)", fill: true, tension: 0.35 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+
+        // Graph 3: Waiting-Time Trends
+        if (cWait) cWait.destroy();
+        if (!crowd || !crowd.has_sufficient_history || !crowd.wait_trends || crowd.wait_trends.length === 0) {
+            document.getElementById("gWaitTrends").style.display = "none";
+            document.getElementById("gWaitEmpty").style.display = "block";
+        } else {
+            document.getElementById("gWaitTrends").style.display = "block";
+            document.getElementById("gWaitEmpty").style.display = "none";
+            cWait = new Chart(document.getElementById("gWaitTrends"), {
+                type: "line",
+                data: {
+                    labels: crowd.wait_trends.map(function (x) { return x.hour + ":00"; }),
+                    datasets: [{ label: "Avg Wait (mins)", data: crowd.wait_trends.map(function (x) { return x.avg_wait_mins; }), borderColor: "#34D399", backgroundColor: "rgba(52, 211, 153, 0.16)", fill: true, tension: 0.35 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+    } catch (err) {
+        window.showOpToast(err.message || "Failed to load hospital details.", "error");
+    }
+}
+
+document.getElementById("detServiceSelect").addEventListener("change", function () {
+    selectedServiceId = this.value;
+    loadHospitalDetail();
+});
+
+loadHospitalDetail();
+setInterval(loadHospitalDetail, 4000);
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Services{% endblock %}
+{% block page_title %}Service Categories{% endblock %}
+
+{% block content %}
+{% if current_user and current_user.role == 'ADMIN' %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Add Service Category</div>
+            <div class="card-subtitle">Define service code, estimated duration, and description</div>
+        </div>
+    </div>
+    <form id="addServiceForm" class="form-grid" style="align-items:end;">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="svcName">Service Name</label>
+            <input type="text" id="svcName" class="form-control" placeholder="e.g., Scholarship Desk" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="svcCode">Code (2–5 chars)</label>
+            <input type="text" id="svcCode" class="form-control" placeholder="e.g., SD" maxlength="5" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="svcDuration">Est. Duration (mins)</label>
+            <input type="number" id="svcDuration" class="form-control" value="10" min="1" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="svcDesc">Description</label>
+            <input type="text" id="svcDesc" class="form-control" placeholder="Short description">
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%; height:38px;">Add Service</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Available Services</div>
+            <div class="card-subtitle">Live demand and average wait computed via <code>service_usage_view</code></div>
+        </div>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Service Name</th>
+                    <th>Description</th>
+                    <th>Est. Duration</th>
+                    <th>Total Tokens</th>
+                    <th>Waiting</th>
+                    <th>Avg Rating</th>
+                    <th>Status</th>
+                    {% if current_user and current_user.role == 'ADMIN' %}<th>Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody id="servicesTableBody">
+                <tr><td colspan="9" class="empty-state">Loading services...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const svcRole = getUserRole();
+
+async function loadServicesPage() {
+    try {
+        const data = await apiFetch("/api/services");
+        const rows = data.services || [];
+        const tbody = document.getElementById("servicesTableBody");
+        if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="9" class="empty-state">No services configured.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = rows.map(s => {
+            let actionsHtml = "";
+            if (svcRole === "ADMIN") {
+                const toggleLabel = s.is_active ? "Deactivate" : "Activate";
+                const toggleCls = s.is_active ? "btn-secondary" : "btn-success";
+                actionsHtml = `
+                    <td>
+                        <button class="btn ${toggleCls} btn-sm" onclick="toggleService(${s.service_id}, ${s.is_active ? 0 : 1})">${toggleLabel}</button>
+                    </td>`;
+            }
+            return `
+                <tr>
+                    <td><span class="badge badge-called">${escapeHtml(s.service_code)}</span></td>
+                    <td><strong>${escapeHtml(s.service_name)}</strong></td>
+                    <td>${escapeHtml(s.description || "—")}</td>
+                    <td>${s.estimated_duration_mins} min</td>
+                    <td>${s.total_tokens}</td>
+                    <td>${s.waiting_count}</td>
+                    <td>${s.avg_rating ? `${s.avg_rating} / 5` : "—"}</td>
+                    <td>${s.is_active ? '<span class="badge badge-active">ACTIVE</span>' : '<span class="badge badge-inactive">INACTIVE</span>'}</td>
+                    ${actionsHtml}
+                </tr>
+            `;
+        }).join("");
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+async function toggleService(serviceId, isActive) {
+    try {
+        const res = await apiFetch(`/api/services/${serviceId}`, {
+            method: "PUT",
+            body: JSON.stringify({ is_active: isActive }),
+        });
+        showToast(res.message, "success");
+        await loadServicesPage();
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadServicesPage();
+    const form = document.getElementById("addServiceForm");
+    if (form) {
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+                const res = await apiFetch("/api/services", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        service_name: document.getElementById("svcName").value.trim(),
+                        service_code: document.getElementById("svcCode").value.trim(),
+                        estimated_duration_mins: Number(document.getElementById("svcDuration").value),
+                        description: document.getElementById("svcDesc").value.trim(),
+                    }),
+                });
+                showToast(res.message, "success");
+                form.reset();
+                await loadServicesPage();
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

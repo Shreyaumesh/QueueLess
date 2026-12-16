@@ -1,0 +1,50 @@
+{% extends "hospital/base.html" %}
+{% block title %}Admin Profile – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Administrator Profile{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="max-width:520px;">
+    <h3 style="margin:0 0 16px; font-size:18px;">Profile &amp; Security</h3>
+    <form id="profileForm">
+        <div class="form-group">
+            <label for="pName">Full Name</label>
+            <input type="text" id="pName" class="form-control" value="{{ admin.full_name }}" required>
+        </div>
+        <div class="form-group">
+            <label for="pEmail">Email Address</label>
+            <input type="email" id="pEmail" class="form-control" value="{{ admin.email }}" disabled>
+        </div>
+        <div class="form-group">
+            <label for="pPhone">Contact Number</label>
+            <input type="text" id="pPhone" class="form-control" value="{{ admin.phone or '' }}">
+        </div>
+        <div class="form-group">
+            <label for="pPass">New Password (leave blank to keep current)</label>
+            <input type="password" id="pPass" class="form-control" minlength="6" placeholder="Min 6 characters">
+        </div>
+        <button type="submit" class="btn btn-primary">Update Profile</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("profileForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+        await window.opFetch("/hospital/api/profile", {
+            method: "PUT",
+            body: {
+                full_name: document.getElementById("pName").value.trim(),
+                phone: document.getElementById("pPhone").value.trim(),
+                new_password: document.getElementById("pPass").value
+            }
+        });
+        window.showOpToast("Profile updated.", "success");
+        document.getElementById("pPass").value = "";
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+});
+</script>
+{% endblock %}

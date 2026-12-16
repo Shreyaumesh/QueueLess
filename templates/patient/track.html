@@ -1,0 +1,73 @@
+{% extends "patient/base.html" %}
+{% block title %}Track My Token{% endblock %}
+{% block page_title %}Track My Token{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="max-width:620px; margin-bottom:22px;">
+    <h3 style="margin:0 0 8px; font-size:18px;">Enter Your Private Tracking Code</h3>
+    <p style="margin:0 0 16px; font-size:13.5px; color:var(--text-secondary);">
+        Use the private tracking code given to you at the clinic desk (e.g., <code>QL-A1B2C3</code>) to check your live position in the queue.
+    </p>
+    <form id="trackForm" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <input type="text" id="trackingCodeInput" class="form-control" placeholder="e.g., QL-A1B2C3" style="flex:1; min-width:200px;" required>
+        <button type="submit" class="btn btn-primary">Track Token</button>
+    </form>
+</div>
+
+<div class="glass-card" id="trackResultCard" style="max-width:620px; display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+            <div style="font-size:12px; color:var(--text-muted); text-transform:uppercase;">Your Token Number</div>
+            <div style="font-size:44px; font-weight:800; color:var(--accent-primary);" id="trTokenNum">-</div>
+        </div>
+        <span class="badge" id="trStatusBadge">-</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:16px; padding:14px; border-radius:12px; background:var(--glass-panel);">
+        <div><div style="font-size:11.5px; color:var(--text-muted);">Hospital / Clinic</div><strong id="trHospital">-</strong></div>
+        <div><div style="font-size:11.5px; color:var(--text-muted);">Service</div><strong id="trService">-</strong></div>
+        <div><div style="font-size:11.5px; color:var(--text-muted);">People Ahead</div><strong id="trAhead">-</strong></div>
+        <div><div style="font-size:11.5px; color:var(--text-muted);">Estimated Wait</div><strong id="trWait">-</strong></div>
+        <div><div style="font-size:11.5px; color:var(--text-muted);">Doctor</div><strong id="trDoctor">-</strong></div>
+        <div><div style="font-size:11.5px; color:var(--text-muted);">Consultation Room</div><strong id="trRoom">-</strong></div>
+    </div>
+    <div style="margin-top:12px; font-size:12px; color:var(--text-muted);" id="trUpdated"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var activeCode = "";
+
+async function fetchTracking(code) {
+    if (!code) return;
+    try {
+        var res = await window.opFetch("/patient/api/track?code=" + encodeURIComponent(code));
+        var t = res.token;
+        document.getElementById("trackResultCard").style.display = "block";
+        document.getElementById("trTokenNum").textContent = t.token_number;
+        var sb = document.getElementById("trStatusBadge");
+        sb.textContent = t.status;
+        sb.className = "badge " + window.statusBadgeClass(t.status);
+        document.getElementById("trHospital").textContent = t.hospital_name + " (" + t.locality + ")";
+        document.getElementById("trService").textContent = t.service_name;
+        document.getElementById("trAhead").textContent = t.status === "Waiting" ? t.people_ahead : "0";
+        document.getElementById("trWait").textContent = t.status === "Waiting" && t.estimated_wait_mins !== null ? ("~" + Math.round(t.estimated_wait_mins) + " mins") : "-";
+        document.getElementById("trDoctor").textContent = t.assigned_doctor_name || "Assigned at turn";
+        document.getElementById("trRoom").textContent = t.room_name || "-";
+        document.getElementById("trUpdated").textContent = "Last updated: " + t.last_updated + " (auto-refreshing every 5s)";
+    } catch (err) {
+        window.showOpToast(err.message || "Token not found.", "error");
+    }
+}
+
+document.getElementById("trackForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    activeCode = document.getElementById("trackingCodeInput").value.trim().toUpperCase();
+    fetchTracking(activeCode);
+});
+
+setInterval(function () {
+    if (activeCode) fetchTracking(activeCode);
+}, 5000);
+</script>
+{% endblock %}

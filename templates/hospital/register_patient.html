@@ -1,0 +1,151 @@
+{% extends "hospital/base.html" %}
+{% block title %}Register Walk-In Patient – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Walk-In Patient Registration{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:22px; align-items:start;">
+    <div class="glass-card">
+        <h3 style="margin:0 0 6px; font-size:18px;">Register Walk-In Patient</h3>
+        <p style="margin:0 0 18px; font-size:13.5px; color:var(--text-secondary);">
+            Arrival time is automatically recorded and a sequential token is generated inside a database transaction.
+        </p>
+
+        <div class="alert alert-error" id="walkinErr"></div>
+
+        <form id="walkinForm">
+            <div class="form-group">
+                <label for="patientName">Patient Name *</label>
+                <input type="text" id="patientName" class="form-control" placeholder="e.g., Aarav Sharma" required>
+            </div>
+            <div class="form-group">
+                <label for="patientPhone">Contact Number (optional)</label>
+                <input type="text" id="patientPhone" class="form-control" placeholder="98XXXXXXXX">
+            </div>
+            <div class="form-group">
+                <label for="serviceId">Consultation Service *</label>
+                <select id="serviceId" class="form-control" required>
+                    <option value="">Select a consultation service...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="preferredDoctorId">Preferred Doctor (optional)</label>
+                <select id="preferredDoctorId" class="form-control">
+                    <option value="">Any Available Doctor (Optimized Assignment)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="patientEmail">Patient Account Email (optional, links to patient's My Visits)</label>
+                <input type="email" id="patientEmail" class="form-control" placeholder="patient@example.com">
+            </div>
+            <div class="form-group">
+                <label for="notes">Administrative Notes (optional)</label>
+                <input type="text" id="notes" class="form-control" placeholder="Any non-clinical desk note">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; padding:11px;">Add Patient to Queue</button>
+        </form>
+    </div>
+
+    <div class="glass-card" id="issuedTokenCard">
+        <h3 style="margin:0 0 10px; font-size:18px;">Latest Issued Token</h3>
+        <div id="issuedTokenContent">
+            <p style="color:var(--text-muted); font-size:14px;">
+                Submit the walk-in form to generate a sequential token (e.g., <strong>001</strong>) and a private patient tracking code.
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var allDoctors = [];
+
+async function loadFormOptions() {
+    try {
+        var [svcRes, docRes] = await Promise.all([
+            window.opFetch("/hospital/api/services"),
+            window.opFetch("/hospital/api/doctors")
+        ]);
+        var svcSel = document.getElementById("serviceId");
+        var activeSvcs = (svcRes.services || []).filter(function (s) { return s.is_active === 1; });
+        if (activeSvcs.length === 0) {
+            svcSel.innerHTML = '<option value="">No active services — please create a Consultation Service first</option>';
+        } else {
+            svcSel.innerHTML = '<option value="">Select a consultation service...</option>';
+            activeSvcs.forEach(function (s) {
+                var opt = document.createElement("option");
+                opt.value = s.service_id;
+                opt.textContent = s.service_name + " (" + s.expected_duration_mins + " mins)";
+                svcSel.appendChild(opt);
+            });
+        }
+        allDoctors = docRes.doctors || [];
+        populateDoctors();
+    } catch (err) {
+        window.showOpToast(err.message || "Failed to load form options.", "error");
+    }
+}
+
+function populateDoctors() {
+    var svcId = document.getElementById("serviceId").value;
+    var docSel = document.getElementById("preferredDoctorId");
+    docSel.innerHTML = '<option value="">Any Available Doctor (Optimized Assignment)</option>';
+    allDoctors.filter(function (d) {
+        return !svcId || String(d.service_id) === String(svcId);
+    }).forEach(function (d) {
+        var opt = document.createElement("option");
+        opt.value = d.doctor_id;
+        opt.textContent = d.doctor_name + " (" + d.availability_status + ")";
+        docSel.appendChild(opt);
+    });
+}
+
+document.getElementById("serviceId").addEventListener("change", populateDoctors);
+
+document.getElementById("walkinForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var errEl = document.getElementById("walkinErr");
+    errEl.classList.remove("show");
+
+    try {
+        var res = await window.opFetch("/hospital/api/patients/register", {
+            method: "POST",
+            body: {
+                full_name: document.getElementById("patientName").value.trim(),
+                phone: document.getElementById("patientPhone").value.trim(),
+                service_id: document.getElementById("serviceId").value,
+                preferred_doctor_id: document.getElementById("preferredDoctorId").value || null,
+                patient_email: document.getElementById("patientEmail").value.trim() || null,
+                notes: document.getElementById("notes").value.trim() || null
+            }
+        });
+        var t = res.token;
+        window.showOpToast("Token " + t.token_number + " issued!", "success");
+        document.getElementById("issuedTokenContent").innerHTML =
+            '<div style="padding:20px; border-radius:16px; background:var(--glass-panel); border:1px solid var(--border-glow); text-align:center;">' +
+                '<div style="font-size:12px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-secondary);">Token Number</div>' +
+                '<div style="font-size:48px; font-weight:800; color:var(--accent-primary); margin:4px 0;">' + window.escapeHtml(t.token_number) + '</div>' +
+                '<div style="font-weight:600; font-size:16px;">' + window.escapeHtml(t.patient_name) + '</div>' +
+                '<div style="font-size:13.5px; color:var(--text-secondary); margin-top:4px;">' + window.escapeHtml(t.service_name) + '</div>' +
+                '<div style="margin-top:14px; padding:10px; border-radius:10px; background:var(--glass-input); font-size:13px;">' +
+                    'Private Tracking Code: <strong style="color:var(--mint);">' + window.escapeHtml(t.tracking_code) + '</strong>' +
+                '</div>' +
+                '<div style="margin-top:10px; font-size:13px; color:var(--text-secondary);">' +
+                    'Estimated Wait: <strong>' + Math.round(t.estimated_wait_mins || 0) + ' mins</strong> &bull; Status: <strong>' + window.escapeHtml(t.status) + '</strong>' +
+                '</div>' +
+                '<div style="margin-top:16px;"><a href="/hospital/live-queue" class="btn btn-secondary btn-sm">Open Live Queue &rarr;</a></div>' +
+            '</div>';
+
+        document.getElementById("patientName").value = "";
+        document.getElementById("patientPhone").value = "";
+        document.getElementById("patientEmail").value = "";
+        document.getElementById("notes").value = "";
+    } catch (err) {
+        errEl.textContent = err.message || "Registration failed.";
+        errEl.classList.add("show");
+    }
+});
+
+loadFormOptions();
+</script>
+{% endblock %}

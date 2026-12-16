@@ -1,0 +1,115 @@
+{% extends "hospital/base.html" %}
+{% block title %}Consultation Services – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Consultation Services{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; align-items:start;">
+    <div class="glass-card">
+        <h3 style="margin:0 0 14px; font-size:17px;">Add Consultation Service</h3>
+        <form id="serviceForm">
+            <div class="form-group">
+                <label for="svcName">Service Name *</label>
+                <input type="text" id="svcName" class="form-control" placeholder="e.g., General Consultation" required>
+            </div>
+            <div class="form-group">
+                <label for="svcDesc">Description</label>
+                <input type="text" id="svcDesc" class="form-control" placeholder="Brief description for patients">
+            </div>
+            <div class="form-group">
+                <label for="svcDur">Expected Consultation Duration (minutes) *</label>
+                <input type="number" id="svcDur" class="form-control" min="2" max="180" value="10" required>
+            </div>
+            <div class="form-group">
+                <label for="svcHours">Working Hours</label>
+                <input type="text" id="svcHours" class="form-control" value="09:00 - 18:00">
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Create Service</button>
+        </form>
+    </div>
+
+    <div class="glass-card">
+        <h3 style="margin:0 0 14px; font-size:17px;">Configured Services</h3>
+        <div id="servicesList">
+            <p style="color:var(--text-muted); font-size:13.5px;">Loading services...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadServices() {
+    try {
+        var res = await window.opFetch("/hospital/api/services");
+        var el = document.getElementById("servicesList");
+        if (!res.services || res.services.length === 0) {
+            el.innerHTML = '<p style="color:var(--text-muted); font-size:13.5px;">No consultation services added yet. Add your first service on the left.</p>';
+            return;
+        }
+        el.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Service</th><th>Duration</th><th>Doctors</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+            res.services.map(function (s) {
+                return '<tr>' +
+                    '<td><strong>' + window.escapeHtml(s.service_name) + '</strong><div style="font-size:11.5px; color:var(--text-muted);">' + window.escapeHtml(s.working_hours) + '</div></td>' +
+                    '<td>' + s.expected_duration_mins + ' mins</td>' +
+                    '<td>' + s.doctor_count + '</td>' +
+                    '<td><span class="badge ' + (s.is_active ? 'badge-green' : 'badge-muted') + '">' + (s.is_active ? 'Active' : 'Inactive') + '</span></td>' +
+                    '<td style="display:flex; gap:6px; flex-wrap:wrap;">' +
+                        '<button class="btn btn-secondary btn-sm" onclick="toggleService(' + s.service_id + ', ' + (s.is_active ? 0 : 1) + ')">' + (s.is_active ? 'Disable' : 'Enable') + '</button>' +
+                        '<button class="btn btn-secondary btn-sm" onclick="deleteService(' + s.service_id + ')">Delete</button>' +
+                    '</td>' +
+                    '</tr>';
+            }).join("") +
+            '</tbody></table></div>';
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+}
+
+document.getElementById("serviceForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+        await window.opFetch("/hospital/api/services", {
+            method: "POST",
+            body: {
+                service_name: document.getElementById("svcName").value.trim(),
+                description: document.getElementById("svcDesc").value.trim(),
+                expected_duration_mins: parseInt(document.getElementById("svcDur").value, 10),
+                working_hours: document.getElementById("svcHours").value.trim()
+            }
+        });
+        window.showOpToast("Consultation service created.", "success");
+        document.getElementById("serviceForm").reset();
+        document.getElementById("svcDur").value = "10";
+        document.getElementById("svcHours").value = "09:00 - 18:00";
+        loadServices();
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+});
+
+window.toggleService = async function (id, nextActive) {
+    try {
+        await window.opFetch("/hospital/api/services/" + id, {
+            method: "PUT",
+            body: { is_active: nextActive }
+        });
+        window.showOpToast("Service updated.", "success");
+        loadServices();
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+};
+
+window.deleteService = async function (id) {
+    try {
+        await window.opFetch("/hospital/api/services/" + id, { method: "DELETE" });
+        window.showOpToast("Service deleted.", "success");
+        loadServices();
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+};
+
+loadServices();
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Appointments{% endblock %}
+{% block page_title %}Appointment Management{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Book an Appointment</div>
+            <div class="card-subtitle">Schedule a dedicated time slot (logically separate from walk-in tokens)</div>
+        </div>
+    </div>
+    <div id="apptAlert" class="alert alert-error"></div>
+    <div id="apptSuccess" class="alert alert-success"></div>
+
+    <form id="bookAppointmentForm">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="apptServiceSelect">Service</label>
+                <select id="apptServiceSelect" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+                <label for="apptCounterSelect">Counter</label>
+                <select id="apptCounterSelect" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+                <label for="apptDateInput">Appointment Date</label>
+                <input type="date" id="apptDateInput" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="apptNotesInput">Notes (Optional)</label>
+                <input type="text" id="apptNotesInput" class="form-control" placeholder="Purpose of visit">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label id="slotsGridLabel">Available Time Slots</label>
+            <div class="slots-grid" id="slotsGrid"></div>
+            <input type="hidden" id="selectedTimeSlot" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Confirm Booking</button>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Scheduled Appointments</div>
+            <div class="card-subtitle">Conflict-free counter &amp; slot reservations</div>
+        </div>
+        <div class="table-filters">
+            <select id="apptStatusFilter" class="form-control" style="width:150px;">
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING">PENDING</option>
+                <option value="CONFIRMED">CONFIRMED</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="CANCELLED">CANCELLED</option>
+            </select>
+            <input type="date" id="apptFilterDate" class="form-control" style="width:150px;">
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Customer</th>
+                    <th>Service</th>
+                    <th>Counter</th>
+                    <th>Date</th>
+                    <th>Time Slot</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="appointmentsTableBody">
+                <tr><td colspan="8" class="empty-state">Loading appointments...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/appointments.js') }}"></script>
+{% endblock %}

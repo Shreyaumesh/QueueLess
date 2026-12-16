@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Operations Command Center{% endblock %}
+
+{% block content %}
+{% if current_user and current_user.role == 'CUSTOMER' %}
+<div class="card banner-card" id="customerBanner">
+    <div class="card-header" style="margin-bottom:8px;">
+        <div>
+            <div class="card-title">Welcome back, {{ current_user.full_name }}</div>
+            <div class="card-subtitle">Generate a walk-in token, track your queue position, or book an appointment.</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <a href="/tokens" class="btn btn-primary btn-sm">+ Generate Token</a>
+            <a href="/appointments" class="btn btn-secondary btn-sm">Book Appointment</a>
+        </div>
+    </div>
+    <div id="myActiveTokensBox" style="font-size:13px; color:var(--text-secondary);">Loading your active tokens...</div>
+</div>
+{% endif %}
+
+<!-- Command Center Filter Bar -->
+<div class="card" style="padding:12px 16px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span style="font-size:12px; font-weight:600; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em;">Operations Filter</span>
+            <input type="date" id="dashDateFilter" class="form-control" style="width:155px; padding:6px 10px;">
+            <select id="dashServiceFilter" class="form-control" style="width:200px; padding:6px 10px;">
+                <option value="">All Service Categories</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="dashResetFilters">Reset</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-secondary);" id="dashLastSync">
+            Polling every 5s • All metrics from SQLite
+        </div>
+    </div>
+</div>
+
+<!-- Top KPI Cards (Interactive Navigation) -->
+<section class="kpi-grid">
+    <a href="/live-queue" class="kpi-card kpi-amber">
+        <div>
+            <div class="kpi-label">Waiting Customers</div>
+            <div class="kpi-value" id="kpiWaiting">0</div>
+            <div class="kpi-sub" id="kpiLongestWaitSub">Longest: —</div>
+        </div>
+        <div class="kpi-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        </div>
+    </a>
+
+    <a href="/live-queue" class="kpi-card kpi-indigo">
+        <div>
+            <div class="kpi-label">Currently Serving</div>
+            <div class="kpi-value" id="kpiServing">0</div>
+            <div class="kpi-sub">Called / Serving now</div>
+        </div>
+        <div class="kpi-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </div>
+    </a>
+
+    <a href="/tokens" class="kpi-card kpi-green">
+        <div>
+            <div class="kpi-label">Completed Tokens</div>
+            <div class="kpi-value" id="kpiServedToday">0</div>
+            <div class="kpi-sub" id="kpiTotalTodaySub">of 0 generated</div>
+        </div>
+        <div class="kpi-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+    </a>
+
+    <a href="/reports" class="kpi-card">
+        <div>
+            <div class="kpi-label">Avg Waiting Time</div>
+            <div class="kpi-value" id="kpiAvgWait">0m</div>
+            <div class="kpi-sub" id="kpiPeakHourSub">Peak Hour: N/A</div>
+        </div>
+        <div class="kpi-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+    </a>
+
+    <a href="/counters" class="kpi-card kpi-cyan">
+        <div>
+            <div class="kpi-label">Active Counters</div>
+            <div class="kpi-value" id="kpiActiveCounters">0</div>
+            <div class="kpi-sub" id="kpiCounterSplitSub">0 busy • 0 idle</div>
+        </div>
+        <div class="kpi-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/></svg>
+        </div>
+    </a>
+</section>
+
+<!-- Asymmetric Primary Analytics: Hourly Traffic & Waiting Trends (Wide) + Service Distribution (1/3) -->
+<section class="grid-asymmetric">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Hourly Queue Traffic &amp; Waiting-Time Trends</div>
+                <div class="card-subtitle">Customer arrivals per hour vs average waiting duration (mins)</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="peakHoursChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Service-Wise Distribution</div>
+                <div class="card-subtitle" id="mostRequestedSub">Most requested: —</div>
+            </div>
+            <a href="/services" class="btn btn-secondary btn-sm">Services</a>
+        </div>
+        <div class="chart-container" style="height:270px;">
+            <canvas id="serviceDoughnutChart"></canvas>
+        </div>
+        <div id="serviceDemandList" style="margin-top:12px; display:flex; flex-wrap:wrap; gap:7px;"></div>
+    </div>
+</section>
+
+<!-- Secondary Analytics: Counter Workload Distribution + Historical Waiting/Token Trends -->
+<section class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Counter Workload Distribution</div>
+                <div class="card-subtitle">Total vs completed tokens across active counters</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="counterWorkloadChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Historical Traffic Trends</div>
+                <div class="card-subtitle">Daily generated vs completed tokens from <code>daily_token_summary</code></div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="dailyTrendChart"></canvas>
+        </div>
+    </div>
+</section>
+
+<!-- Live Queue Overview (Full Width for Readability) -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Live Queue Overview</div>
+            <div class="card-subtitle">Real-time FIFO queue from <code>active_queue_view</code> (auto-refreshes every 5s)</div>
+        </div>
+        <a href="/live-queue" class="btn btn-secondary btn-sm">Open Live Queue</a>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Token ID</th>
+                    <th>Customer</th>
+                    <th>Service Category</th>
+                    <th>Position</th>
+                    <th>Counter</th>
+                    <th>Wait Duration</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="dashLiveQueueBody">
+                <tr><td colspan="7" class="empty-state">Loading live queue...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Staff Performance Leaderboard + Counter Intelligence -->
+<section class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Staff Performance Leaderboard</div>
+                <div class="card-subtitle">Dynamically calculated from completed tokens &amp; customer feedback</div>
+            </div>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Staff</th>
+                        <th>Counter</th>
+                        <th>Served</th>
+                        <th>Avg Time</th>
+                        <th>Rating</th>
+                        <th>Availability</th>
+                    </tr>
+                </thead>
+                <tbody id="staffLeaderboardBody">
+                    <tr><td colspan="7" class="empty-state">Loading staff metrics...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Counter Intelligence &amp; Workload</div>
+                <div class="card-subtitle">Utilization, idle/active state, and imbalance detection</div>
+            </div>
+            <a href="/counters" class="btn btn-secondary btn-sm">Counters</a>
+        </div>
+        <div id="counterRecommendationsBox" style="margin-bottom:10px;"></div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Counter</th>
+                        <th>Staff</th>
+                        <th>Current</th>
+                        <th>Handled</th>
+                        <th>Utilization</th>
+                        <th>State</th>
+                    </tr>
+                </thead>
+                <tbody id="counterIntelBody">
+                    <tr><td colspan="6" class="empty-state">Loading counter metrics...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- Operational Summary -->
+<section class="kpi-grid">
+    <a href="/tokens" class="kpi-card">
+        <div>
+            <div class="kpi-label">Total Tokens Today</div>
+            <div class="kpi-value" id="kpiTotalToday">0</div>
+            <div class="kpi-sub">Walk-in volume</div>
+        </div>
+    </a>
+    <a href="/tokens" class="kpi-card kpi-red">
+        <div>
+            <div class="kpi-label">Cancelled / Missed</div>
+            <div class="kpi-value" id="kpiMissed">0</div>
+            <div class="kpi-sub" id="kpiCancelledSub">0 cancelled</div>
+        </div>
+    </a>
+    <a href="/appointments" class="kpi-card kpi-indigo">
+        <div>
+            <div class="kpi-label">Active Appointments</div>
+            <div class="kpi-value" id="kpiAppointments">0</div>
+            <div class="kpi-sub" id="kpiApptToday">0 upcoming today</div>
+        </div>
+    </a>
+    <a href="/feedback" class="kpi-card kpi-green">
+        <div>
+            <div class="kpi-label">Customer Satisfaction</div>
+            <div class="kpi-value" id="kpiSatisfaction">0 / 5</div>
+            <div class="kpi-sub" id="kpiFeedbackCountSub">0 verified reviews</div>
+        </div>
+    </a>
+    <a href="/settings" class="kpi-card kpi-cyan">
+        <div>
+            <div class="kpi-label">System Status</div>
+            <div class="kpi-value" style="font-size:16px; color:var(--green); margin-top:4px;">Online</div>
+            <div class="kpi-sub">SQLite FK: ON • Live</div>
+        </div>
+    </a>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings &amp; Profile{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <!-- User Profile Settings -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">My Profile</div>
+                <div class="card-subtitle">Update your name, phone number, or password</div>
+            </div>
+        </div>
+        <div id="profAlert" class="alert alert-error"></div>
+        <div id="profSuccess" class="alert alert-success"></div>
+        <form id="profileForm">
+            <div class="form-group">
+                <label for="profName">Full Name</label>
+                <input type="text" id="profName" class="form-control" value="{{ current_user.full_name }}" required>
+            </div>
+            <div class="form-group">
+                <label for="profEmail">Email (Read-Only)</label>
+                <input type="email" id="profEmail" class="form-control" value="{{ current_user.email }}" disabled>
+            </div>
+            <div class="form-group">
+                <label for="profPhone">Phone</label>
+                <input type="text" id="profPhone" class="form-control" value="{{ current_user.phone or '' }}">
+            </div>
+            <div class="form-group">
+                <label for="profPass">New Password (leave blank to keep current)</label>
+                <input type="password" id="profPass" class="form-control" minlength="6" placeholder="Optional new password">
+            </div>
+            <button type="submit" class="btn btn-primary">Save Profile</button>
+        </form>
+    </div>
+
+    <!-- Service Centre & Queue Configuration -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Service Centre &amp; Queue Configuration</div>
+                <div class="card-subtitle">Stored in SQLite <code>settings</code> table</div>
+            </div>
+        </div>
+        <form id="centreSettingsForm">
+            <div id="settingsFields">Loading configuration...</div>
+            {% if current_user and current_user.role == 'ADMIN' %}
+            <button type="submit" class="btn btn-primary">Update Configuration</button>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const isSettingsAdmin = getUserRole() === "ADMIN";
+
+async function loadSettings() {
+    try {
+        const data = await apiFetch("/api/settings");
+        const box = document.getElementById("settingsFields");
+        box.innerHTML = (data.settings || []).map(s => `
+            <div class="form-group">
+                <label for="set_${escapeHtml(s.setting_key)}">${escapeHtml(s.description || s.setting_key)}</label>
+                <input type="text" class="form-control setting-input" data-key="${escapeHtml(s.setting_key)}"
+                       id="set_${escapeHtml(s.setting_key)}" value="${escapeHtml(s.setting_value)}"
+                       ${isSettingsAdmin ? "" : "disabled"}>
+            </div>
+        `).join("");
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadSettings();
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById("profAlert");
+        const okEl = document.getElementById("profSuccess");
+        errEl.classList.remove("show");
+        okEl.classList.remove("show");
+        try {
+            const res = await apiFetch("/api/auth/profile", {
+                method: "PUT",
+                body: JSON.stringify({
+                    full_name: document.getElementById("profName").value.trim(),
+                    phone: document.getElementById("profPhone").value.trim(),
+                    new_password: document.getElementById("profPass").value,
+                }),
+            });
+            okEl.textContent = res.message;
+            okEl.classList.add("show");
+            document.getElementById("profPass").value = "";
+        } catch (err) {
+            errEl.textContent = err.message;
+            errEl.classList.add("show");
+        }
+    });
+
+    document.getElementById("centreSettingsForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!isSettingsAdmin) return;
+        const updates = {};
+        document.querySelectorAll(".setting-input").forEach(inp => {
+            updates[inp.dataset.key] = inp.value;
+        });
+        try {
+            const res = await apiFetch("/api/settings", {
+                method: "PUT",
+                body: JSON.stringify({ settings: updates }),
+            });
+            showToast(res.message, "success");
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+});
+</script>
+{% endblock %}

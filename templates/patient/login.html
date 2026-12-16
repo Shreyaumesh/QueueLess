@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ get_op_csrf_token() }}">
+    <title>Patient Login – QueueLess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script>
+        document.documentElement.setAttribute("data-theme", localStorage.getItem("queueless-theme") || "dark");
+    </script>
+</head>
+<body class="auth-page">
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="auth-brand-left">
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <defs>
+                    <linearGradient id="qlPatLoginGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#10B981"/>
+                        <stop offset="100%" stop-color="#3B82F6"/>
+                    </linearGradient>
+                </defs>
+                <rect width="36" height="36" rx="10" fill="url(#qlPatLoginGrad)"/>
+                <path d="M11 13H25M11 18H21M11 23H17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="23" r="3.5" fill="#A78BFA"/>
+            </svg>
+            <div>
+                <h1>Patient Login</h1>
+                <div style="font-size:12.5px; color:var(--text-secondary);">Check live clinic queues before visiting</div>
+            </div>
+        </div>
+        <button type="button" class="theme-toggle-btn" id="authThemeBtn" title="Toggle Theme">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/></svg>
+        </button>
+    </div>
+
+    <div class="alert alert-error" id="patLoginAlert"></div>
+
+    <form id="patLoginForm">
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:11px;">Sign In</button>
+    </form>
+
+    <div style="margin-top:16px; text-align:center; font-size:13px; color:var(--text-secondary);">
+        Don't have an account? <a href="/patient/register" style="color:var(--accent-primary); font-weight:600;">Create Patient Account</a>
+    </div>
+    <div style="margin-top:10px; text-align:center;">
+        <a href="/" style="color:var(--text-secondary); font-size:12.5px; text-decoration:none;">&larr; Back to QueueLess Home</a>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/op_common.js') }}"></script>
+<script>
+document.getElementById("authThemeBtn")?.addEventListener("click", function () {
+    var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("queueless-theme", next);
+});
+document.getElementById("patLoginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var alertEl = document.getElementById("patLoginAlert");
+    alertEl.classList.remove("show");
+    try {
+        var res = await window.opFetch("/patient/api/auth/login", {
+            method: "POST",
+            body: {
+                email: document.getElementById("email").value.trim(),
+                password: document.getElementById("password").value
+            }
+        });
+        window.location.href = res.redirect || "/patient/home";
+    } catch (err) {
+        alertEl.textContent = err.message || "Login failed.";
+        alertEl.classList.add("show");
+    }
+});
+</script>
+</body>
+</html>

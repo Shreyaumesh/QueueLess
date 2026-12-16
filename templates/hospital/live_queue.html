@@ -1,0 +1,164 @@
+{% extends "hospital/base.html" %}
+{% block title %}Live Queue – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Live Patient Queue{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="margin-bottom:20px; padding:18px 20px;">
+    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <select id="filterService" class="form-control" style="width:auto; min-width:190px;">
+                <option value="">All Consultation Services</option>
+            </select>
+            <select id="filterStatus" class="form-control" style="width:auto; min-width:150px;">
+                <option value="ACTIVE">Active Queue</option>
+                <option value="">All Statuses Today</option>
+                <option value="Waiting">Waiting</option>
+                <option value="Called">Called</option>
+                <option value="In Consultation">In Consultation</option>
+                <option value="Completed">Completed</option>
+                <option value="Missed">Missed</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+            <input type="search" id="filterSearch" class="form-control" placeholder="Search token or patient..." style="width:210px;">
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="callNextBtn">Call Next Patient</button>
+            <a href="/hospital/register-patient" class="btn btn-secondary">+ Register Walk-In</a>
+        </div>
+    </div>
+</div>
+
+<div class="glass-card">
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Token #</th>
+                    <th>Patient Name</th>
+                    <th>Service</th>
+                    <th>Assigned Doctor</th>
+                    <th>Arrival Time</th>
+                    <th>Waiting</th>
+                    <th>Est. Wait</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="liveQueueBody">
+                <tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:24px;">Loading live queue...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadServicesFilter() {
+    try {
+        var res = await window.opFetch("/hospital/api/services");
+        var sel = document.getElementById("filterService");
+        res.services.forEach(function (s) {
+            var opt = document.createElement("option");
+            opt.value = s.service_id;
+            opt.textContent = s.service_name;
+            sel.appendChild(opt);
+        });
+    } catch (e) {}
+}
+
+function actionButtonsFor(row) {
+    var id = row.token_id;
+    var btns = [];
+    if (row.status === "Waiting") {
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Called\')">Call</button>');
+        btns.push('<button class="btn btn-primary btn-sm" onclick="changeStatus(' + id + ', \'In Consultation\')">Start Consultation</button>');
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Missed\')">Missed</button>');
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Cancelled\')">Cancel</button>');
+    } else if (row.status === "Called") {
+        btns.push('<button class="btn btn-primary btn-sm" onclick="changeStatus(' + id + ', \'In Consultation\')">Start Consultation</button>');
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Missed\')">Missed</button>');
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Cancelled\')">Cancel</button>');
+    } else if (row.status === "In Consultation") {
+        btns.push('<button class="btn btn-primary btn-sm" onclick="changeStatus(' + id + ', \'Completed\')">Complete Consultation</button>');
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Missed\')">Missed</button>');
+    } else if (row.status === "Missed" || row.status === "Cancelled") {
+        btns.push('<button class="btn btn-secondary btn-sm" onclick="changeStatus(' + id + ', \'Waiting\')">Rejoin Queue</button>');
+    }
+    return '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + (btns.join("") || '<span style="color:var(--text-muted); font-size:12px;">Done</span>') + '</div>';
+}
+
+async function loadQueue() {
+    var svc = document.getElementById("filterService").value;
+    var st = document.getElementById("filterStatus").value;
+    var q = document.getElementById("filterSearch").value.trim();
+    var params = new URLSearchParams();
+    if (svc) params.set("service_id", svc);
+    if (st) params.set("status", st);
+    if (q) params.set("search", q);
+
+    try {
+        var res = await window.opFetch("/hospital/api/queue?" + params.toString());
+        var tbody = document.getElementById("liveQueueBody");
+        if (!res.queue || res.queue.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:28px;">No patients match the current queue filter.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = res.queue.map(function (r) {
+            var doc = r.assigned_doctor_name || r.preferred_doctor_name || "Auto-assign";
+            var arrShort = (r.arrival_time || "").slice(11, 16);
+            var waitText = (r.waiting_minutes !== null && r.waiting_minutes !== undefined) ? Math.max(0, Math.round(r.waiting_minutes)) + "m" : "-";
+            var estText = r.status === "Waiting" ? Math.round(r.estimated_wait_mins || 0) + "m" : "-";
+            return '<tr>' +
+                '<td><strong style="font-size:15px;">' + window.escapeHtml(r.token_number) + '</strong><div style="font-size:11px; color:var(--text-muted);">' + window.escapeHtml(r.tracking_code) + '</div></td>' +
+                '<td><strong>' + window.escapeHtml(r.patient_name) + '</strong>' + (r.patient_phone ? '<div style="font-size:11.5px; color:var(--text-muted);">' + window.escapeHtml(r.patient_phone) + '</div>' : '') + '</td>' +
+                '<td>' + window.escapeHtml(r.service_name) + '</td>' +
+                '<td>' + window.escapeHtml(doc) + (r.room_name ? '<div style="font-size:11.5px; color:var(--text-muted);">' + window.escapeHtml(r.room_name) + '</div>' : '') + '</td>' +
+                '<td>' + window.escapeHtml(arrShort) + '</td>' +
+                '<td>' + waitText + '</td>' +
+                '<td>' + estText + '</td>' +
+                '<td><span class="badge ' + window.statusBadgeClass(r.status) + '">' + window.escapeHtml(r.status) + '</span></td>' +
+                '<td>' + actionButtonsFor(r) + '</td>' +
+                '</tr>';
+        }).join("");
+    } catch (err) {
+        window.showOpToast(err.message || "Failed to load queue.", "error");
+    }
+}
+
+window.changeStatus = async function (tokenId, newStatus) {
+    try {
+        var res = await window.opFetch("/hospital/api/queue/" + tokenId + "/status", {
+            method: "POST",
+            body: { status: newStatus }
+        });
+        window.showOpToast(res.message, "success");
+        loadQueue();
+    } catch (err) {
+        window.showOpToast(err.message || "Status update failed.", "error");
+    }
+};
+
+document.getElementById("callNextBtn").addEventListener("click", async function () {
+    var svc = document.getElementById("filterService").value || null;
+    try {
+        var res = await window.opFetch("/hospital/api/queue/call-next", {
+            method: "POST",
+            body: { service_id: svc }
+        });
+        window.showOpToast(res.message, "success");
+        loadQueue();
+    } catch (err) {
+        window.showOpToast(err.message || "No waiting patients.", "error");
+    }
+});
+
+document.getElementById("filterService").addEventListener("change", loadQueue);
+document.getElementById("filterStatus").addEventListener("change", loadQueue);
+document.getElementById("filterSearch").addEventListener("input", loadQueue);
+
+loadServicesFilter();
+loadQueue();
+setInterval(loadQueue, 5000);
+</script>
+{% endblock %}

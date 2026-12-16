@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Database Lab{% endblock %}
+{% block page_title %}Database Lab – SQLite 3NF &amp; Query Benchmarks{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><div class="card-title">Relational Tables &amp; Row Counts</div></div>
+        <div class="table-wrapper">
+            <table><thead><tr><th>Table Name</th><th>Rows</th></tr></thead><tbody id="dbTablesBody"></tbody></table>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><div class="card-title">Views, Triggers &amp; Indexes</div></div>
+        <div id="dbObjectsBox" style="font-size:13px; display:flex; flex-direction:column; gap:10px;">Loading...</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Safe Predefined SQL Demonstrations</div>
+            <div class="card-subtitle">Execute predefined academic SQL queries against live SQLite</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="demoQuerySelect" class="form-control" style="width:320px;"></select>
+            <button type="button" class="btn btn-primary btn-sm" id="runDemoBtn">Run SQL Demo</button>
+        </div>
+    </div>
+    <div id="demoResultBox" class="empty-state">Choose a query above and click Run SQL Demo.</div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">SQL Performance Benchmarks (Isolated 1k / 10k / 100k Datasets)</div>
+            <div class="card-subtitle">Measures median query time BEFORE vs AFTER composite indexing</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="runBenchBtn">Run 1k / 10k / 100k Benchmark</button>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Dataset</th><th>Before Index</th><th>After Index</th><th>Speedup</th><th>Query Plan (After)</th></tr></thead>
+            <tbody id="benchBody"><tr><td colspan="5" class="empty-state">Click Run Benchmark to measure actual SQLite query times.</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadDbLab() {
+    const data = await apiFetch("/api/dblab/overview");
+    document.getElementById("dbTablesBody").innerHTML = (data.table_counts || []).map(t => `
+        <tr><td><code>${escapeHtml(t.table_name)}</code></td><td><strong>${t.row_count}</strong></td></tr>
+    `).join("");
+    document.getElementById("dbObjectsBox").innerHTML = `
+        <div><strong>Views (${data.views.length}):</strong> ${data.views.map(v => `<code>${escapeHtml(v)}</code>`).join(" ")}</div>
+        <div><strong>Triggers (${data.triggers.length}):</strong> ${data.triggers.map(t => `<code>${escapeHtml(t.name)}</code>`).join(" ")}</div>
+        <div><strong>Indexes (${data.indexes.length}):</strong> ${data.indexes.map(i => `<code>${escapeHtml(i.name)}</code>`).join(" ")}</div>
+    `;
+    document.getElementById("demoQuerySelect").innerHTML = (data.demo_queries || []).map(q => `
+        <option value="${escapeHtml(q.key)}">${escapeHtml(q.title)}</option>
+    `).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadDbLab();
+    document.getElementById("runDemoBtn").addEventListener("click", async () => {
+        const res = await apiFetch("/api/dblab/run-demo", {
+            method: "POST",
+            body: JSON.stringify({ query_key: document.getElementById("demoQuerySelect").value })
+        });
+        const box = document.getElementById("demoResultBox");
+        box.style.textAlign = "left";
+        box.innerHTML = `
+            <div style="margin-bottom:6px;"><strong>${escapeHtml(res.title)}</strong></div>
+            <div style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">${escapeHtml(res.description)}</div>
+            <pre style="padding:12px; border-radius:10px; background:var(--glass-panel); overflow-x:auto; font-size:12px; margin-bottom:12px;">${escapeHtml(res.sql)}</pre>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr>${res.columns.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
+                    <tbody>${res.rows.map(r => `<tr>${r.map(v => `<td>${escapeHtml(v)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${res.columns.length}" class="empty-state">0 rows</td></tr>`}</tbody>
+                </table>
+            </div>
+        `;
+    });
+
+    document.getElementById("runBenchBtn").addEventListener("click", async () => {
+        const tbody = document.getElementById("benchBody");
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">Running isolated 1k, 10k, 100k SQLite benchmarks...</td></tr>`;
+        const res = await apiFetch("/api/dblab/benchmark", { method: "POST" });
+        tbody.innerHTML = (res.benchmarks || []).map(b => `
+            <tr><td><strong>${b.record_count.toLocaleString()} rows</strong></td><td>${b.median_before_ms} ms</td><td><strong>${b.median_after_ms} ms</strong></td><td><span class="badge badge-completed">${b.speedup_factor}x faster</span></td><td><code style="font-size:11px;">${escapeHtml(b.plan_after)}</code></td></tr>
+        `).join("");
+    });
+});
+</script>
+{% endblock %}

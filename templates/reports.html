@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics{% endblock %}
+{% block page_title %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:flex-end;">
+    <a href="/api/reports/export.csv" class="btn btn-secondary btn-sm">Export CSV Report</a>
+</div>
+
+<section class="kpi-grid">
+    <div class="kpi-card">
+        <div>
+            <div class="kpi-label">All-Time Tokens</div>
+            <div class="kpi-value" id="repTotalAll">0</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-green">
+        <div>
+            <div class="kpi-label">Completed Tokens</div>
+            <div class="kpi-value" id="repCompleted">0</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-red">
+        <div>
+            <div class="kpi-label">Cancelled Tokens</div>
+            <div class="kpi-value" id="repCancelled">0</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-indigo">
+        <div>
+            <div class="kpi-label">Avg Wait Time</div>
+            <div class="kpi-value" id="repAvgWait">0m</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-amber">
+        <div>
+            <div class="kpi-label">Avg Satisfaction</div>
+            <div class="kpi-value" id="repRating">0 / 5</div>
+        </div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Daily Token Trends</div>
+        </div>
+        <div class="chart-container"><canvas id="repDailyChart"></canvas></div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Tokens by Service</div>
+        </div>
+        <div class="chart-container"><canvas id="repServiceChart"></canvas></div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Counter Performance (Completed Tokens)</div>
+        </div>
+        <div class="chart-container"><canvas id="repCounterChart"></canvas></div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Average Waiting Time by Service (mins)</div>
+        </div>
+        <div class="chart-container"><canvas id="repWaitChart"></canvas></div>
+    </div>
+</section>
+
+<section class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Peak Hours Heatmap (Day &times; Hour)</div>
+                <div class="card-subtitle">Calculated from actual SQLite token timestamps</div>
+            </div>
+        </div>
+        <div class="table-wrapper" id="peakHeatmapBox"></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Weekly Token Statistics</div>
+                <div class="card-subtitle">Aggregated via <code>strftime('%Y-W%W', token_date)</code></div>
+            </div>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Week</th>
+                        <th>Total</th>
+                        <th>Completed</th>
+                        <th>Cancelled</th>
+                    </tr>
+                </thead>
+                <tbody id="weeklyStatsBody"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login – QueueLess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script>
+        document.documentElement.setAttribute("data-theme", localStorage.getItem("queueless-theme") || "dark");
+    </script>
+</head>
+<body class="auth-page">
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="auth-brand-left">
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <defs>
+                    <linearGradient id="qlAuthGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#7C3AED"/>
+                        <stop offset="100%" stop-color="#3B82F6"/>
+                    </linearGradient>
+                </defs>
+                <rect width="36" height="36" rx="10" fill="url(#qlAuthGrad)"/>
+                <path d="M11 13H25M11 18H21M11 23H17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="23" r="3.5" fill="#34D399"/>
+            </svg>
+            <div>
+                <h1>QueueLess</h1>
+                <div style="font-size:12.5px; color:var(--text-secondary);">Smart Queue &amp; Analytics Platform</div>
+            </div>
+        </div>
+        <button type="button" class="theme-toggle-btn" id="authThemeBtn" title="Switch Theme" aria-label="Toggle theme">&#9788;</button>
+    </div>
+
+    <div id="loginAlert" class="alert alert-error"></div>
+
+    <form id="loginForm">
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" placeholder="you@queueless.local" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">Sign In</button>
+    </form>
+
+    <p style="margin-top:14px; font-size:13px; text-align:center; color:var(--text-secondary);">
+        New customer? <a href="/register">Create an account</a>
+    </p>
+
+    <div class="demo-box">
+        <div><strong>Demo Accounts (Seeded in SQLite):</strong></div>
+        <div style="margin-top:6px;">Admin: <code>admin@queueless.local</code> / <code>admin123</code></div>
+        <div>Staff: <code>staff1@queueless.local</code> / <code>staff123</code></div>
+        <div>Customer: <code>customer1@queueless.local</code> / <code>cust123</code></div>
+    </div>
+    <div style="margin-top:16px; text-align:center;">
+        <a href="/" style="color:var(--accent-primary); font-size:13px; text-decoration:none; font-weight:600;">&larr; Back to QueueLess Landing Page</a>
+    </div>
+</div>
+
+<script>
+document.getElementById("authThemeBtn")?.addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("queueless-theme", next);
+});
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertEl = document.getElementById("loginAlert");
+    alertEl.classList.remove("show");
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        alertEl.textContent = data.error || "Login failed.";
+        alertEl.classList.add("show");
+        return;
+    }
+    window.location.href = "/dashboard";
+});
+</script>
+</body>
+</html>

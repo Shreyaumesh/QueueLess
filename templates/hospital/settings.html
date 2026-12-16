@@ -1,0 +1,106 @@
+{% extends "hospital/base.html" %}
+{% block title %}Hospital Settings – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Hospital Configuration &amp; Working Hours{% endblock %}
+
+{% block content %}
+<div class="glass-card" style="max-width:720px;">
+    <h3 style="margin:0 0 16px; font-size:18px;">Organization &amp; Working Hours</h3>
+    <form id="settingsForm">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
+            <div class="form-group">
+                <label for="sName">Organization Name</label>
+                <input type="text" id="sName" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sType">Organization Type</label>
+                <select id="sType" class="form-control">
+                    <option value="Clinic">Clinic</option>
+                    <option value="Hospital">Hospital</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="sPhone">Contact Number</label>
+                <input type="text" id="sPhone" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sCity">City</label>
+                <input type="text" id="sCity" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sLocality">Locality</label>
+                <input type="text" id="sLocality" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sAddress">Address</label>
+                <input type="text" id="sAddress" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sOpenTime">Opening Time (24h HH:MM)</label>
+                <input type="time" id="sOpenTime" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sCloseTime">Closing Time (24h HH:MM)</label>
+                <input type="time" id="sCloseTime" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="sDays">Working Days</label>
+                <input type="text" id="sDays" class="form-control" placeholder="Mon,Tue,Wed,Thu,Fri,Sat">
+            </div>
+            <div class="form-group">
+                <label for="sOverride">Open / Closed Status Override</label>
+                <select id="sOverride" class="form-control">
+                    <option value="auto">Automatic (Follow Opening/Closing Hours)</option>
+                    <option value="1">Force Open Now</option>
+                    <option value="0">Force Closed Now</option>
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:8px;">Save Settings</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadSettings() {
+    var res = await window.opFetch("/hospital/api/settings");
+    var h = res.hospital;
+    document.getElementById("sName").value = h.name || "";
+    document.getElementById("sType").value = h.org_type || "Clinic";
+    document.getElementById("sPhone").value = h.phone || "";
+    document.getElementById("sCity").value = h.city || "";
+    document.getElementById("sLocality").value = h.locality || "";
+    document.getElementById("sAddress").value = h.address || "";
+    document.getElementById("sOpenTime").value = h.opening_time || "09:00";
+    document.getElementById("sCloseTime").value = h.closing_time || "18:00";
+    document.getElementById("sDays").value = h.working_days || "Mon,Tue,Wed,Thu,Fri,Sat";
+    document.getElementById("sOverride").value = h.is_open_override === null ? "auto" : String(h.is_open_override);
+}
+
+document.getElementById("settingsForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+        await window.opFetch("/hospital/api/settings", {
+            method: "PUT",
+            body: {
+                name: document.getElementById("sName").value.trim(),
+                org_type: document.getElementById("sType").value,
+                phone: document.getElementById("sPhone").value.trim(),
+                city: document.getElementById("sCity").value.trim(),
+                locality: document.getElementById("sLocality").value.trim(),
+                address: document.getElementById("sAddress").value.trim(),
+                opening_time: document.getElementById("sOpenTime").value,
+                closing_time: document.getElementById("sCloseTime").value,
+                working_days: document.getElementById("sDays").value.trim(),
+                is_open_override: document.getElementById("sOverride").value
+            }
+        });
+        window.showOpToast("Hospital settings saved.", "success");
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+});
+
+loadSettings();
+</script>
+{% endblock %}

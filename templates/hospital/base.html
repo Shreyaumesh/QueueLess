@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ get_op_csrf_token() }}">
+    <title>{% block title %}Hospital Workspace{% endblock %} – QueueLess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+    <script>
+        (function() {
+            var saved = localStorage.getItem("queueless-theme") || "dark";
+            document.documentElement.setAttribute("data-theme", saved);
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="qlHospGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#7C3AED"/>
+                        <stop offset="100%" stop-color="#3B82F6"/>
+                    </linearGradient>
+                </defs>
+                <rect width="36" height="36" rx="10" fill="url(#qlHospGrad)"/>
+                <path d="M11 13H25M11 18H21M11 23H17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="23" r="3.5" fill="#34D399"/>
+            </svg>
+            <div class="sidebar-brand-text">
+                <span class="sidebar-brand-name">QueueLess</span>
+                <span class="sidebar-brand-tag">{{ admin.org_type if admin else 'Hospital' }} Portal</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Hospital Navigation">
+            <a href="/hospital/dashboard" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a href="/hospital/live-queue" class="nav-item {% if active_page == 'live_queue' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Live Queue</span>
+            </a>
+            <a href="/hospital/register-patient" class="nav-item {% if active_page == 'register_patient' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                <span>Register Patient</span>
+            </a>
+            <a href="/hospital/services" class="nav-item {% if active_page == 'services' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                <span>Consultation Services</span>
+            </a>
+            <a href="/hospital/doctors" class="nav-item {% if active_page == 'doctors' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <span>Doctors</span>
+            </a>
+            <a href="/hospital/rooms" class="nav-item {% if active_page == 'rooms' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Consultation Rooms</span>
+            </a>
+            <a href="/hospital/display" class="nav-item {% if active_page == 'display' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>Waiting Room Display</span>
+            </a>
+            <a href="/hospital/analytics" class="nav-item {% if active_page == 'analytics' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Analytics</span>
+            </a>
+            <a href="/hospital/settings" class="nav-item {% if active_page == 'settings' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Hospital Settings</span>
+            </a>
+            <a href="/hospital/profile" class="nav-item {% if active_page == 'profile' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4z"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
+                <span>Profile</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a href="/" class="btn btn-secondary btn-sm" style="width:100%; justify-content:center; margin-bottom:10px; text-decoration:none;">
+                &larr; QueueLess Home
+            </a>
+            <div>{{ admin.hospital_name if admin else '' }}</div>
+            <div style="margin-top:2px; color:var(--text-muted);">{{ admin.locality if admin else '' }}, {{ admin.city if admin else '' }}</div>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+                <h1 class="page-title">{% block page_title %}Hospital Dashboard{% endblock %}</h1>
+            </div>
+            <div class="topbar-right">
+                <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Switch Dark / Light Theme" aria-label="Toggle color theme">
+                    <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <span class="live-pill" title="Live Operational SQLite Sync">
+                    <span class="live-dot"></span> Live Sync
+                </span>
+                <span class="date-pill" id="liveDateDisplay"></span>
+                {% if admin %}
+                <div class="user-chip">
+                    <div class="user-avatar">{{ admin.full_name[0] | upper }}</div>
+                    <div class="user-meta">
+                        <span class="user-name">{{ admin.full_name }}</span>
+                        <span class="user-role">Admin &bull; {{ admin.hospital_name }}</span>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="hospLogoutBtn">Logout</button>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="content-body">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/op_common.js') }}"></script>
+<script>
+document.getElementById("hospLogoutBtn")?.addEventListener("click", async function () {
+    try {
+        await window.opFetch("/hospital/api/auth/logout", { method: "POST" });
+        window.location.href = "/";
+    } catch (e) {
+        window.showOpToast(e.message, "error");
+    }
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

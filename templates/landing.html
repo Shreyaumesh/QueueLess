@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QueueLess – Smart Queue &amp; Real-World Hospital Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <script>
+        (function() {
+            var saved = localStorage.getItem("queueless-theme") || "dark";
+            document.documentElement.setAttribute("data-theme", saved);
+        })();
+    </script>
+    <style>
+        .landing-wrap {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            z-index: 1;
+            padding: 24px clamp(16px, 4vw, 48px) 48px;
+            max-width: 1320px;
+            margin: 0 auto;
+        }
+        .landing-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 12px 20px;
+            border-radius: var(--radius-lg);
+            background: var(--glass-bg);
+            border: 1px solid var(--border-glass);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: var(--shadow-3d);
+        }
+        .landing-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+        .landing-brand-name {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .landing-brand-sub {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        .landing-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .landing-hero {
+            text-align: center;
+            padding: 44px 12px 36px;
+            max-width: 780px;
+            margin: 0 auto;
+        }
+        .landing-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 600;
+            background: rgba(139, 92, 246, 0.16);
+            border: 1px solid var(--border-glow);
+            color: var(--accent-primary);
+            margin-bottom: 18px;
+        }
+        .landing-hero h1 {
+            font-size: clamp(34px, 5vw, 54px);
+            font-weight: 800;
+            line-height: 1.1;
+            letter-spacing: -0.03em;
+            margin: 0 0 16px;
+            background: linear-gradient(135deg, var(--text-primary) 20%, #A78BFA 70%, #60A5FA 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .landing-hero p {
+            font-size: clamp(15.5px, 1.8vw, 18.5px);
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin: 0;
+        }
+        .landing-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 28px;
+            margin-top: 12px;
+            align-items: stretch;
+        }
+        .portal-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--border-glass);
+            border-radius: 22px;
+            padding: 32px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: var(--shadow-3d);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .portal-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
+            border-color: var(--border-glow);
+        }
+        .portal-card-accent {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--accent-gradient);
+        }
+        .portal-card-accent.hospital {
+            background: linear-gradient(90deg, #34D399 0%, #3B82F6 50%, #8B5CF6 100%);
+        }
+        .portal-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 16px;
+            width: fit-content;
+        }
+        .portal-badge.demo {
+            background: rgba(139, 92, 246, 0.16);
+            color: #A78BFA;
+            border: 1px solid rgba(139, 92, 246, 0.35);
+        }
+        .portal-badge.live {
+            background: rgba(52, 211, 153, 0.15);
+            color: #34D399;
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+        .portal-card h2 {
+            font-size: 26px;
+            font-weight: 700;
+            margin: 0 0 12px;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
+        }
+        .portal-card p {
+            color: var(--text-secondary);
+            font-size: 15px;
+            line-height: 1.6;
+            margin: 0 0 24px;
+        }
+        .portal-highlights {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 28px;
+            display: grid;
+            gap: 10px;
+        }
+        .portal-highlights li {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13.5px;
+            color: var(--text-secondary);
+        }
+        .portal-highlights li svg {
+            width: 17px;
+            height: 17px;
+            color: var(--mint);
+            flex-shrink: 0;
+        }
+        .portal-actions-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .portal-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 16px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            text-align: center;
+            cursor: pointer;
+        }
+        .portal-btn-primary {
+            background: var(--accent-gradient);
+            color: #FFFFFF;
+            box-shadow: var(--accent-glow);
+            border: none;
+        }
+        .portal-btn-primary:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+        .portal-btn-outline {
+            background: var(--glass-panel);
+            color: var(--text-primary);
+            border: 1px solid var(--border-glass);
+        }
+        .portal-btn-outline:hover {
+            background: var(--glass-hover);
+            border-color: var(--border-glow);
+        }
+        .portal-btn-mint {
+            background: linear-gradient(135deg, #10B981 0%, #3B82F6 100%);
+            color: #FFFFFF;
+            border: none;
+            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+        }
+        .portal-btn-mint:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+        .landing-footer {
+            margin-top: 36px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        @media (max-width: 900px) {
+            .landing-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        @media (max-width: 520px) {
+            .portal-actions-grid {
+                grid-template-columns: 1fr;
+            }
+            .portal-card {
+                padding: 24px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+
+<div class="landing-wrap">
+    <header class="landing-nav">
+        <a href="/" class="landing-brand">
+            <svg width="38" height="38" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="qlLandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#7C3AED"/>
+                        <stop offset="100%" stop-color="#3B82F6"/>
+                    </linearGradient>
+                </defs>
+                <rect width="36" height="36" rx="10" fill="url(#qlLandGrad)"/>
+                <path d="M11 13H25M11 18H21M11 23H17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="23" r="3.5" fill="#34D399"/>
+            </svg>
+            <div>
+                <div class="landing-brand-name">QueueLess</div>
+                <div class="landing-brand-sub">Smart Queue &amp; Healthcare Flow Platform</div>
+            </div>
+        </a>
+        <div class="landing-nav-actions">
+            <a href="/demo" class="btn btn-secondary btn-sm" style="text-decoration:none;">Explore Demo</a>
+            <a href="/patient/login" class="btn btn-secondary btn-sm" style="text-decoration:none;">Patient Login</a>
+            <a href="/hospital/login" class="btn btn-primary btn-sm" style="text-decoration:none;">Hospital Login</a>
+            <button type="button" class="theme-toggle-btn" id="landingThemeBtn" title="Switch Dark / Light Theme" aria-label="Toggle color theme">
+                <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <section class="landing-hero">
+        <div class="landing-pill">
+            <span class="live-dot"></span>
+            SQLite3 Relational Queue Engine &bull; Live Synchronization
+        </div>
+        <h1>Spend less time waiting.</h1>
+        <p>Check hospital and clinic queues before you visit, or manage your organization's patient flow with QueueLess.</p>
+    </section>
+
+    <main class="landing-grid">
+        <!-- Left Section: Demo Workspace -->
+        <section class="portal-card" aria-labelledby="demo-heading">
+            <div class="portal-card-accent"></div>
+            <div>
+                <div class="portal-badge demo">Demo Workspace</div>
+                <h2 id="demo-heading">Explore QueueLess Demo</h2>
+                <p>Experience the complete QueueLess system with existing sample records, interactive dashboards, queue management, analytics and optimization features.</p>
+                <ul class="portal-highlights">
+                    <li>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Pre-populated sample tokens, counters, appointments &amp; feedback
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Discrete-event waiting-time simulation &amp; Database Lab
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Completely isolated demo database &amp; authentication
+                    </li>
+                </ul>
+            </div>
+            <div>
+                <a href="/demo" class="portal-btn portal-btn-primary" style="width:100%;">
+                    Launch Demo
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </a>
+            </div>
+        </section>
+
+        <!-- Right Section: Hospital & Clinic Platform -->
+        <section class="portal-card" aria-labelledby="hospital-heading">
+            <div class="portal-card-accent hospital"></div>
+            <div>
+                <div class="portal-badge live">Real-World Operational Platform</div>
+                <h2 id="hospital-heading">QueueLess for Hospitals &amp; Clinics</h2>
+                <p>Manage your clinic's patient queues or check live waiting times before visiting a registered hospital.</p>
+                <ul class="portal-highlights">
+                    <li>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Register your hospital or clinic starting from a clean slate
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Live walk-in token generation synced to public patient view
+                    </li>
+                    <li>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Search local clinics, view crowd graphs &amp; track your token
+                    </li>
+                </ul>
+            </div>
+            <div class="portal-actions-grid">
+                <a href="/hospital/login" class="portal-btn portal-btn-primary">Hospital Login</a>
+                <a href="/hospital/register" class="portal-btn portal-btn-outline">Register Hospital or Clinic</a>
+                <a href="/patient/login" class="portal-btn portal-btn-mint">Patient Login</a>
+                <a href="/patient/register" class="portal-btn portal-btn-outline">Create Patient Account</a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="landing-footer">
+        QueueLess &bull; Relational DBMS Architecture &bull; Multi-Organization Isolation &bull; Live SQL Synchronization
+    </footer>
+</div>
+
+<script>
+document.getElementById("landingThemeBtn")?.addEventListener("click", function() {
+    var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("queueless-theme", next);
+});
+</script>
+</body>
+</html>

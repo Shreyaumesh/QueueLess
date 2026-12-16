@@ -1,0 +1,66 @@
+{% extends "hospital/base.html" %}
+{% block title %}Waiting Room Display – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Waiting Room Token Display Board{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:22px;">
+    <div class="glass-card" style="padding:26px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+            <h2 style="margin:0; font-size:20px;">Now Serving / Called</h2>
+            <span class="live-pill"><span class="live-dot"></span> Auto-refresh 4s</span>
+        </div>
+        <div id="servingBoard" style="display:grid; gap:14px;">
+            <p style="color:var(--text-muted);">No active consultations right now.</p>
+        </div>
+    </div>
+
+    <div class="glass-card" style="padding:26px;">
+        <h2 style="margin:0 0 16px; font-size:20px;">Up Next in Queue</h2>
+        <div id="waitingBoard" style="display:grid; gap:10px;">
+            <p style="color:var(--text-muted);">No waiting tokens.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadDisplay() {
+    try {
+        var res = await window.opFetch("/hospital/api/display");
+        var srvEl = document.getElementById("servingBoard");
+        if (!res.serving || res.serving.length === 0) {
+            srvEl.innerHTML = '<p style="color:var(--text-muted);">No active consultations right now.</p>';
+        } else {
+            srvEl.innerHTML = res.serving.map(function (s) {
+                return '<div style="padding:18px 20px; border-radius:16px; background:var(--glass-panel); border:1px solid var(--border-glow); display:flex; justify-content:space-between; align-items:center;">' +
+                    '<div>' +
+                        '<div style="font-size:36px; font-weight:800; color:var(--accent-primary);">' + window.escapeHtml(s.token_number) + '</div>' +
+                        '<div style="font-size:14px; font-weight:600;">' + window.escapeHtml(s.service_name) + '</div>' +
+                    '</div>' +
+                    '<div style="text-align:right;">' +
+                        '<span class="badge ' + window.statusBadgeClass(s.status) + '">' + window.escapeHtml(s.status) + '</span>' +
+                        '<div style="font-size:13px; color:var(--text-secondary); margin-top:6px;">' + window.escapeHtml(s.doctor_name || "Doctor") + (s.room_name ? " &bull; " + window.escapeHtml(s.room_name) : "") + '</div>' +
+                    '</div>' +
+                    '</div>';
+            }).join("");
+        }
+
+        var waitEl = document.getElementById("waitingBoard");
+        if (!res.waiting || res.waiting.length === 0) {
+            waitEl.innerHTML = '<p style="color:var(--text-muted);">No waiting patients in queue.</p>';
+        } else {
+            waitEl.innerHTML = res.waiting.map(function (w) {
+                return '<div style="padding:12px 16px; border-radius:12px; background:var(--glass-panel); border:1px solid var(--border-glass); display:flex; justify-content:space-between; align-items:center;">' +
+                    '<div><strong style="font-size:18px;">' + window.escapeHtml(w.token_number) + '</strong> &nbsp; <span style="color:var(--text-secondary);">' + window.escapeHtml(w.service_name) + '</span></div>' +
+                    '<div style="font-size:13px; color:var(--amber);">Est. ~' + Math.round(w.estimated_wait_mins || 0) + 'm</div>' +
+                    '</div>';
+            }).join("");
+        }
+    } catch (e) {}
+}
+
+loadDisplay();
+setInterval(loadDisplay, 4000);
+</script>
+{% endblock %}

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ get_op_csrf_token() }}">
+    <title>{% block title %}Patient Portal{% endblock %} – QueueLess</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+    <script>
+        (function() {
+            var saved = localStorage.getItem("queueless-theme") || "dark";
+            document.documentElement.setAttribute("data-theme", saved);
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="qlPatGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#10B981"/>
+                        <stop offset="100%" stop-color="#3B82F6"/>
+                    </linearGradient>
+                </defs>
+                <rect width="36" height="36" rx="10" fill="url(#qlPatGrad)"/>
+                <path d="M11 13H25M11 18H21M11 23H17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="24" cy="23" r="3.5" fill="#A78BFA"/>
+            </svg>
+            <div class="sidebar-brand-text">
+                <span class="sidebar-brand-name">QueueLess</span>
+                <span class="sidebar-brand-tag">Patient Portal</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Patient Navigation">
+            <a href="/patient/home" class="nav-item {% if active_page in ('home', 'live_queue') %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span>Find Hospitals &amp; Clinics</span>
+            </a>
+            <a href="/patient/track" class="nav-item {% if active_page == 'track' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>Track My Token</span>
+            </a>
+            <a href="/patient/visits" class="nav-item {% if active_page == 'visits' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>My Visits</span>
+            </a>
+            <a href="/patient/profile" class="nav-item {% if active_page == 'profile' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4z"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7"/></svg>
+                <span>Profile</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a href="/" class="btn btn-secondary btn-sm" style="width:100%; justify-content:center; margin-bottom:10px; text-decoration:none;">
+                &larr; QueueLess Home
+            </a>
+            <div>Live Clinic Queue Finder</div>
+            <div style="margin-top:2px; color:var(--text-muted);">Spend less time waiting</div>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+                <h1 class="page-title">{% block page_title %}Find a Clinic{% endblock %}</h1>
+            </div>
+            <div class="topbar-right">
+                <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Switch Dark / Light Theme" aria-label="Toggle color theme">
+                    <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <span class="live-pill">
+                    <span class="live-dot"></span> Live Queues
+                </span>
+                <span class="date-pill" id="liveDateDisplay"></span>
+                {% if patient %}
+                <div class="user-chip">
+                    <div class="user-avatar">{{ patient.full_name[0] | upper }}</div>
+                    <div class="user-meta">
+                        <span class="user-name">{{ patient.full_name }}</span>
+                        <span class="user-role">{{ patient.locality or patient.city or 'Patient' }}</span>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="patientLogoutBtn">Logout</button>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="content-body">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/op_common.js') }}"></script>
+<script>
+document.getElementById("patientLogoutBtn")?.addEventListener("click", async function () {
+    try {
+        await window.opFetch("/patient/api/auth/logout", { method: "POST" });
+        window.location.href = "/";
+    } catch (e) {
+        window.showOpToast(e.message, "error");
+    }
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

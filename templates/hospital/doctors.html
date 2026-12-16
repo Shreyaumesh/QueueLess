@@ -1,0 +1,165 @@
+{% extends "hospital/base.html" %}
+{% block title %}Doctors – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Doctor Management{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; align-items:start;">
+    <div class="glass-card">
+        <h3 style="margin:0 0 14px; font-size:17px;">Add Doctor</h3>
+        <form id="doctorForm">
+            <div class="form-group">
+                <label for="docName">Doctor Name *</label>
+                <input type="text" id="docName" class="form-control" placeholder="e.g., Dr. Ananya Rao" required>
+            </div>
+            <div class="form-group">
+                <label for="docSpec">Specialization *</label>
+                <input type="text" id="docSpec" class="form-control" placeholder="e.g., General Physician" required>
+            </div>
+            <div class="form-group">
+                <label for="docSvc">Assigned Consultation Service</label>
+                <select id="docSvc" class="form-control">
+                    <option value="">Select service...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="docRoom">Consultation Room</label>
+                <select id="docRoom" class="form-control">
+                    <option value="">No specific room</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="docDur">Expected Consultation Duration (minutes) *</label>
+                <input type="number" id="docDur" class="form-control" min="2" max="180" value="10" required>
+            </div>
+            <div class="form-group">
+                <label for="docHours">Working Hours</label>
+                <input type="text" id="docHours" class="form-control" value="09:00 - 18:00">
+            </div>
+            <div class="form-group">
+                <label for="docAvail">Availability Status</label>
+                <select id="docAvail" class="form-control">
+                    <option value="Available">Available</option>
+                    <option value="In Consultation">In Consultation</option>
+                    <option value="On Break">On Break</option>
+                    <option value="Unavailable">Unavailable</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Add Doctor</button>
+        </form>
+    </div>
+
+    <div class="glass-card">
+        <h3 style="margin:0 0 14px; font-size:17px;">Registered Doctors</h3>
+        <div id="doctorsList">
+            <p style="color:var(--text-muted); font-size:13.5px;">Loading doctors...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadOptions() {
+    var [svcRes, rmRes] = await Promise.all([
+        window.opFetch("/hospital/api/services"),
+        window.opFetch("/hospital/api/rooms")
+    ]);
+    var svcSel = document.getElementById("docSvc");
+    svcSel.innerHTML = '<option value="">Select service...</option>';
+    (svcRes.services || []).forEach(function (s) {
+        var o = document.createElement("option");
+        o.value = s.service_id;
+        o.textContent = s.service_name;
+        svcSel.appendChild(o);
+    });
+    var rmSel = document.getElementById("docRoom");
+    rmSel.innerHTML = '<option value="">No specific room</option>';
+    (rmRes.rooms || []).forEach(function (r) {
+        var o = document.createElement("option");
+        o.value = r.room_id;
+        o.textContent = r.room_name;
+        rmSel.appendChild(o);
+    });
+}
+
+async function loadDoctors() {
+    try {
+        var res = await window.opFetch("/hospital/api/doctors");
+        var el = document.getElementById("doctorsList");
+        if (!res.doctors || res.doctors.length === 0) {
+            el.innerHTML = '<p style="color:var(--text-muted); font-size:13.5px;">No doctors added yet. Add a doctor on the left.</p>';
+            return;
+        }
+        el.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Doctor</th><th>Service &amp; Room</th><th>Duration</th><th>Availability</th><th>Actions</th></tr></thead><tbody>' +
+            res.doctors.map(function (d) {
+                var statuses = ["Available", "In Consultation", "On Break", "Unavailable"];
+                var sel = '<select class="form-control" style="padding:4px 8px; font-size:12px;" onchange="updateDocAvail(' + d.doctor_id + ', this.value)">' +
+                    statuses.map(function (st) {
+                        return '<option value="' + st + '"' + (st === d.availability_status ? ' selected' : '') + '>' + st + '</option>';
+                    }).join("") + '</select>';
+                return '<tr>' +
+                    '<td><strong>' + window.escapeHtml(d.doctor_name) + '</strong><div style="font-size:11.5px; color:var(--text-muted);">' + window.escapeHtml(d.specialization) + '</div></td>' +
+                    '<td>' + window.escapeHtml(d.service_name || "Unassigned") + (d.room_name ? '<div style="font-size:11.5px; color:var(--text-muted);">' + window.escapeHtml(d.room_name) + '</div>' : '') + '</td>' +
+                    '<td>' + d.expected_duration_mins + 'm</td>' +
+                    '<td>' + sel + '</td>' +
+                    '<td><button class="btn btn-secondary btn-sm" onclick="deleteDoctor(' + d.doctor_id + ')">Remove</button></td>' +
+                    '</tr>';
+            }).join("") +
+            '</tbody></table></div>';
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+}
+
+document.getElementById("doctorForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+        await window.opFetch("/hospital/api/doctors", {
+            method: "POST",
+            body: {
+                doctor_name: document.getElementById("docName").value.trim(),
+                specialization: document.getElementById("docSpec").value.trim(),
+                service_id: document.getElementById("docSvc").value || null,
+                room_id: document.getElementById("docRoom").value || null,
+                expected_duration_mins: parseInt(document.getElementById("docDur").value, 10),
+                working_hours: document.getElementById("docHours").value.trim(),
+                availability_status: document.getElementById("docAvail").value
+            }
+        });
+        window.showOpToast("Doctor added.", "success");
+        document.getElementById("doctorForm").reset();
+        document.getElementById("docDur").value = "10";
+        document.getElementById("docHours").value = "09:00 - 18:00";
+        loadDoctors();
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+});
+
+window.updateDocAvail = async function (id, status) {
+    try {
+        await window.opFetch("/hospital/api/doctors/" + id, {
+            method: "PUT",
+            body: { availability_status: status }
+        });
+        window.showOpToast("Doctor availability updated.", "success");
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+        loadDoctors();
+    }
+};
+
+window.deleteDoctor = async function (id) {
+    try {
+        await window.opFetch("/hospital/api/doctors/" + id, { method: "DELETE" });
+        window.showOpToast("Doctor removed.", "success");
+        loadDoctors();
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+};
+
+loadOptions();
+loadDoctors();
+</script>
+{% endblock %}

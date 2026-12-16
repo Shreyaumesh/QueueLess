@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Counter Management{% endblock %}
+{% block page_title %}Counter Management{% endblock %}
+
+{% block content %}
+{% if current_user and current_user.role == 'ADMIN' %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Add New Counter</div>
+            <div class="card-subtitle">Create service counters and assign primary services</div>
+        </div>
+    </div>
+    <form id="addCounterForm" class="form-grid" style="align-items:end;">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="counterNameInput">Counter Name</label>
+            <input type="text" id="counterNameInput" class="form-control" placeholder="e.g., Counter 6" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="counterLocInput">Location Label</label>
+            <input type="text" id="counterLocInput" class="form-control" placeholder="e.g., First Floor - Bay C">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="counterServiceSelect">Primary Service</label>
+            <select id="counterServiceSelect" class="form-control"></select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%; height:38px;">Add Counter</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Service Counters &amp; Staff Assignments</div>
+            <div class="card-subtitle">Backed by <code>counter_performance_view</code> and <code>staff_assignments</code></div>
+        </div>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Counter</th>
+                    <th>Location</th>
+                    <th>Primary Service</th>
+                    <th>Assigned Staff</th>
+                    <th>Current Token</th>
+                    <th>Completed</th>
+                    <th>Status</th>
+                    {% if current_user and current_user.role == 'ADMIN' %}<th>Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody id="countersTableBody">
+                <tr><td colspan="8" class="empty-state">Loading counters...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ctrRole = getUserRole();
+let staffList = [];
+
+async function loadCountersPage() {
+    try {
+        const [ctrData, svcData] = await Promise.all([
+            apiFetch("/api/counters"),
+            apiFetch("/api/services"),
+        ]);
+        staffList = ctrData.staff || [];
+
+        const svcSel = document.getElementById("counterServiceSelect");
+        if (svcSel) {
+            svcSel.innerHTML = `<option value="">General (Any Service)</option>` +
+                (svcData.services || []).map(s => `<option value="${s.service_id}">${escapeHtml(s.service_name)}</option>`).join("");
+        }
+
+        const tbody = document.getElementById("countersTableBody");
+        const counters = ctrData.counters || [];
+        if (!counters.length) {
+            tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No counters found.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = counters.map(c => {
+            let assignHtml = escapeHtml(c.assigned_staff_name || "Unassigned");
+            let actionsHtml = "";
+            if (ctrRole === "ADMIN") {
+                const options = `<option value="">-- Unassigned --</option>` + staffList.map(st =>
+                    `<option value="${st.user_id}" ${st.user_id === c.assigned_staff_id ? "selected" : ""}>${escapeHtml(st.full_name)}</option>`
+                ).join("");
+                assignHtml = `
+                    <select class="form-control" style="min-width:160px; padding:5px 8px; font-size:12.5px;"
+                            onchange="assignStaffToCounter(${c.counter_id}, this.value)">
+                        ${options}
+                    </select>`;
+                const toggleLabel = c.is_active ? "Deactivate" : "Activate";
+                const toggleCls = c.is_active ? "btn-secondary" : "btn-success";
+                actionsHtml = `
+                    <td>
+                        <button class="btn ${toggleCls} btn-sm" onclick="toggleCounter(${c.counter_id}, ${c.is_active ? 0 : 1})">${toggleLabel}</button>
+                    </td>`;
+            }
+
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(c.counter_name)}</strong></td>
+                    <td>${escapeHtml(c.location_label || "—")}</td>
+                    <td>${escapeHtml(c.primary_service || "General")}</td>
+                    <td>${assignHtml}</td>
+                    <td>${c.current_token_number ? `<strong>${escapeHtml(c.current_token_number)}</strong> ${statusBadge(c.current_token_status)}` : "Idle"}</td>
+                    <td>${c.completed_tokens || 0}</td>
+                    <td>${c.is_active ? '<span class="badge badge-active">ACTIVE</span>' : '<span class="badge badge-inactive">INACTIVE</span>'}</td>
+                    ${actionsHtml}
+                </tr>
+            `;
+        }).join("");
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+async function assignStaffToCounter(counterId, staffId) {
+    try {
+        if (!staffId) {
+            const res = await apiFetch(`/api/counters/${counterId}/unassign`, { method: "POST" });
+            showToast(res.message, "success");
+        } else {
+            const res = await apiFetch(`/api/counters/${counterId}/assign`, {
+                method: "POST",
+                body: JSON.stringify({ staff_id: Number(staffId) }),
+            });
+            showToast(res.message, "success");
+        }
+        await loadCountersPage();
+    } catch (err) {
+        showToast(err.message, "error");
+        await loadCountersPage();
+    }
+}
+
+async function toggleCounter(counterId, newState) {
+    try {
+        const res = await apiFetch(`/api/counters/${counterId}`, {
+            method: "PUT",
+            body: JSON.stringify({ is_active: newState }),
+        });
+        showToast(res.message, "success");
+        await loadCountersPage();
+    } catch (err) {
+        showToast(err.message, "error");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadCountersPage();
+    const form = document.getElementById("addCounterForm");
+    if (form) {
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+                const res = await apiFetch("/api/counters", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        counter_name: document.getElementById("counterNameInput").value.trim(),
+                        location_label: document.getElementById("counterLocInput").value.trim(),
+                        service_id: document.getElementById("counterServiceSelect").value || null,
+                    }),
+                });
+                showToast(res.message, "success");
+                form.reset();
+                await loadCountersPage();
+            } catch (err) {
+                showToast(err.message, "error");
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

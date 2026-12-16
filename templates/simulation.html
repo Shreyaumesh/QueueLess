@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Reduce Waiting Time{% endblock %}
+{% block page_title %}Reduce Waiting Time – Queue Optimization Simulator{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Baseline FIFO vs. Least-Workload Counter Allocation (Simulated Data)</div>
+            <div class="card-subtitle">Evaluates identical arrivals under fixed-counter FIFO vs dynamic least-workload routing</div>
+        </div>
+    </div>
+    <form id="simForm" class="form-grid" style="align-items:end;">
+        <div class="form-group" style="margin-bottom:0;"><label>Patients / Visitors</label><input type="number" id="sPat" class="form-control" value="120" min="10" max="500"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Counters</label><input type="number" id="sCtr" class="form-control" value="4" min="1" max="12"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Avg Service (m)</label><input type="number" id="sDur" class="form-control" value="12" min="3" max="45"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Arrivals / Hr</label><input type="number" id="sRate" class="form-control" value="22" min="2" max="80"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Preference %</label><input type="number" id="sPrio" class="form-control" value="25" min="0" max="100"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Duration (m)</label><input type="number" id="sTime" class="form-control" value="360" min="60" max="600"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Seed</label><input type="number" id="sSeed" class="form-control" value="42"></div>
+        <div><button type="submit" class="btn btn-primary" style="width:100%;">Run Simulation</button></div>
+    </form>
+</div>
+
+<section class="kpi-grid" id="simKpis" style="display:none;">
+    <div class="kpi-card kpi-green"><div class="kpi-label">Avg Wait Reduction</div><div class="kpi-value" id="kAvgRed">0%</div><div class="kpi-sub" id="kAvgCmp">—</div></div>
+    <div class="kpi-card kpi-green"><div class="kpi-label">95th Pct Reduction</div><div class="kpi-value" id="kP95Red">0%</div><div class="kpi-sub" id="kP95Cmp">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Queue Length</div><div class="kpi-value" id="kQLen">0</div><div class="kpi-sub" id="kQLenCmp">—</div></div>
+    <div class="kpi-card"><div class="kpi-label">Completed (Opt)</div><div class="kpi-value" id="kComp">0</div><div class="kpi-sub" id="kRem">0 remaining</div></div>
+    <div class="kpi-card"><div class="kpi-label">Utilization</div><div class="kpi-value" id="kUtil">0%</div><div class="kpi-sub">Simulated capacity</div></div>
+</section>
+
+<div class="grid-2" id="simChartsRow" style="display:none;">
+    <div class="card"><div class="card-header"><div class="card-title">Before vs After Waiting Time (mins)</div></div><div class="chart-container"><canvas id="simBarChart"></canvas></div></div>
+    <div class="card"><div class="card-header"><div class="card-title">Counter Workload Distribution</div></div><div class="chart-container"><canvas id="simCtrChart"></canvas></div></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><div class="card-title">Saved Simulation Runs (SQLite <code>simulation_runs</code>)</div></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Run #</th><th>Patients</th><th>Counters</th><th>Arrivals/hr</th><th>Seed</th><th>Baseline Avg Wait</th><th>Optimized Avg Wait</th><th>Created</th></tr></thead>
+            <tbody id="simHistBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let simBar = null, simCtr = null;
+
+async function loadSimHistory() {
+    const data = await apiFetch("/api/simulation/history");
+    document.getElementById("simHistBody").innerHTML = (data.history || []).map(r => `
+        <tr><td>#${r.run_id}</td><td>${r.num_patients}</td><td>${r.num_counters}</td><td>${r.arrival_rate_per_hr}/hr</td><td>${r.random_seed}</td><td>${r.baseline_avg_wait}m</td><td><strong>${r.optimized_avg_wait}m</strong></td><td>${escapeHtml(r.created_at)}</td></tr>
+    `).join("") || `<tr><td colspan="8" class="empty-state">Run a simulation above to store and compare results.</td></tr>`;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadSimHistory();
+    document.getElementById("simForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const res = await apiFetch("/api/simulation/run", {
+            method: "POST",
+            body: JSON.stringify({
+                num_patients: Number(document.getElementById("sPat").value),
+                num_counters: Number(document.getElementById("sCtr").value),
+                avg_service_mins: Number(document.getElementById("sDur").value),
+                arrival_rate_per_hr: Number(document.getElementById("sRate").value),
+                priority_pct: Number(document.getElementById("sPrio").value),
+                sim_duration_mins: Number(document.getElementById("sTime").value),
+                random_seed: Number(document.getElementById("sSeed").value),
+            })
+        });
+        const b = res.baseline, o = res.optimized, imp = res.improvements;
+        document.getElementById("simKpis").style.display = "grid";
+        document.getElementById("simChartsRow").style.display = "grid";
+        document.getElementById("kAvgRed").textContent = `${imp.avg_wait_reduction_pct}%`;
+        document.getElementById("kAvgCmp").textContent = `Base ${b.avg_wait_mins}m -> Opt ${o.avg_wait_mins}m`;
+        document.getElementById("kP95Red").textContent = `${imp.p95_wait_reduction_pct}%`;
+        document.getElementById("kP95Cmp").textContent = `Base ${b.p95_wait_mins}m -> Opt ${o.p95_wait_mins}m`;
+        document.getElementById("kQLen").textContent = o.avg_queue_length;
+        document.getElementById("kQLenCmp").textContent = `Baseline: ${b.avg_queue_length}`;
+        document.getElementById("kComp").textContent = o.tokens_completed;
+        document.getElementById("kRem").textContent = `${o.tokens_remaining} remaining`;
+        document.getElementById("kUtil").textContent = `${o.counter_utilization_pct}%`;
+
+        if (simBar) simBar.destroy();
+        simBar = new Chart(document.getElementById("simBarChart"), {
+            type: "bar",
+            data: {
+                labels: ["Average Wait", "Median Wait", "95th Percentile", "Max Wait"],
+                datasets: [
+                    { label: "Baseline FIFO", data: [b.avg_wait_mins, b.median_wait_mins, b.p95_wait_mins, b.max_wait_mins], backgroundColor: "#FBBF24", borderRadius: 6 },
+                    { label: "Optimized Allocation", data: [o.avg_wait_mins, o.median_wait_mins, o.p95_wait_mins, o.max_wait_mins], backgroundColor: "#34D399", borderRadius: 6 },
+                ],
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },
+        });
+
+        if (simCtr) simCtr.destroy();
+        simCtr = new Chart(document.getElementById("simCtrChart"), {
+            type: "bar",
+            data: {
+                labels: o.details.counter_served.map((_, i) => `Counter ${i + 1}`),
+                datasets: [
+                    { label: "Baseline FIFO", data: b.details.counter_served, backgroundColor: "#FBBF24", borderRadius: 6 },
+                    { label: "Optimized", data: o.details.counter_served, backgroundColor: "#8B5CF6", borderRadius: 6 },
+                ],
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },
+        });
+
+        loadSimHistory();
+        showToast("Simulation completed and stored in SQLite.", "success");
+    });
+});
+</script>
+{% endblock %}

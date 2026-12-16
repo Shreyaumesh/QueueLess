@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Token Management{% endblock %}
+{% block page_title %}Token Management{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Generate Service Token</div>
+            <div class="card-subtitle">Select a service category to receive a unique daily token number</div>
+        </div>
+    </div>
+    <div id="tokenAlert" class="alert alert-error"></div>
+    <div id="tokenSuccess" class="alert alert-success"></div>
+
+    <form id="generateTokenForm" class="form-grid" style="align-items:end;">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="tokenServiceSelect">Service Category</label>
+            <select id="tokenServiceSelect" class="form-control" required></select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="tokenPrioritySelect">Priority</label>
+            <select id="tokenPrioritySelect" class="form-control">
+                <option value="0">Normal</option>
+                <option value="1">Senior Citizen</option>
+                {% if current_user and current_user.role in ('ADMIN', 'STAFF') %}
+                <option value="2">Urgent / Priority</option>
+                {% endif %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="tokenNotesInput">Notes (Optional)</label>
+            <input type="text" id="tokenNotesInput" class="form-control" placeholder="e.g., Follow-up visit">
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%; height:38px;">Generate Token</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Token Records</div>
+            <div class="card-subtitle">All generated tokens with queue position and status history</div>
+        </div>
+        <div class="table-filters">
+            <input type="text" id="tokenSearchInput" class="form-control" style="width:190px;" placeholder="Search token or name...">
+            <select id="tokenStatusFilter" class="form-control" style="width:140px;">
+                <option value="ALL">All Statuses</option>
+                <option value="WAITING">WAITING</option>
+                <option value="CALLED">CALLED</option>
+                <option value="SERVING">SERVING</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="SKIPPED">SKIPPED</option>
+                <option value="CANCELLED">CANCELLED</option>
+                <option value="NO_SHOW">NO_SHOW</option>
+            </select>
+            <input type="date" id="tokenDateFilter" class="form-control" style="width:150px;">
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Token #</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Service</th>
+                    <th>Counter</th>
+                    <th>Position / Est. Wait</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="tokensTableBody">
+                <tr><td colspan="8" class="empty-state">Loading tokens...</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="pagination" id="tokensPagination"></div>
+</div>
+
+<!-- Token Audit History Modal -->
+<div class="modal-backdrop" id="tokenHistoryModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="historyModalTitle" style="font-size:16px;">Token History</h3>
+            <button type="button" class="modal-close" id="closeHistoryModal">&times;</button>
+        </div>
+        <div id="historyModalBody" style="font-size:13px;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/tokens.js') }}"></script>
+{% endblock %}

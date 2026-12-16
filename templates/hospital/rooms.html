@@ -1,0 +1,106 @@
+{% extends "hospital/base.html" %}
+{% block title %}Consultation Rooms – {{ admin.hospital_name }}{% endblock %}
+{% block page_title %}Consultation Room Management{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; align-items:start;">
+    <div class="glass-card">
+        <h3 style="margin:0 0 14px; font-size:17px;">Add Consultation Room</h3>
+        <form id="roomForm">
+            <div class="form-group">
+                <label for="roomName">Room Name / Number *</label>
+                <input type="text" id="roomName" class="form-control" placeholder="e.g., Room 101" required>
+            </div>
+            <div class="form-group">
+                <label for="roomSvc">Assigned Service (optional)</label>
+                <select id="roomSvc" class="form-control">
+                    <option value="">General / Any Service</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Add Room</button>
+        </form>
+    </div>
+
+    <div class="glass-card">
+        <h3 style="margin:0 0 14px; font-size:17px;">Configured Rooms</h3>
+        <div id="roomsList">
+            <p style="color:var(--text-muted); font-size:13.5px;">Loading rooms...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadSvcOpts() {
+    var res = await window.opFetch("/hospital/api/services");
+    var sel = document.getElementById("roomSvc");
+    sel.innerHTML = '<option value="">General / Any Service</option>';
+    (res.services || []).forEach(function (s) {
+        var o = document.createElement("option");
+        o.value = s.service_id;
+        o.textContent = s.service_name;
+        sel.appendChild(o);
+    });
+}
+
+async function loadRooms() {
+    try {
+        var res = await window.opFetch("/hospital/api/rooms");
+        var el = document.getElementById("roomsList");
+        if (!res.rooms || res.rooms.length === 0) {
+            el.innerHTML = '<p style="color:var(--text-muted); font-size:13.5px;">No consultation rooms added yet. Small single-doctor clinics may keep this optional.</p>';
+            return;
+        }
+        el.innerHTML = '<div class="table-wrap"><table class="data-table"><thead><tr><th>Room</th><th>Service</th><th>Doctors</th><th>Current Token</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+            res.rooms.map(function (r) {
+                return '<tr>' +
+                    '<td><strong>' + window.escapeHtml(r.room_name) + '</strong></td>' +
+                    '<td>' + window.escapeHtml(r.service_name || "Any") + '</td>' +
+                    '<td>' + window.escapeHtml(r.assigned_doctors || "-") + '</td>' +
+                    '<td>' + (r.active_token_number ? '<strong>' + window.escapeHtml(r.active_token_number) + '</strong>' : '-') + '</td>' +
+                    '<td><span class="badge ' + (r.is_available ? 'badge-green' : 'badge-red') + '">' + (r.is_available ? 'Available' : 'Unavailable') + '</span></td>' +
+                    '<td style="display:flex; gap:6px;">' +
+                        '<button class="btn btn-secondary btn-sm" onclick="toggleRoom(' + r.room_id + ', ' + (r.is_available ? 0 : 1) + ')">' + (r.is_available ? 'Set Busy' : 'Set Free') + '</button>' +
+                        '<button class="btn btn-secondary btn-sm" onclick="deleteRoom(' + r.room_id + ')">Delete</button>' +
+                    '</td>' +
+                    '</tr>';
+            }).join("") +
+            '</tbody></table></div>';
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+}
+
+document.getElementById("roomForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+        await window.opFetch("/hospital/api/rooms", {
+            method: "POST",
+            body: {
+                room_name: document.getElementById("roomName").value.trim(),
+                service_id: document.getElementById("roomSvc").value || null
+            }
+        });
+        window.showOpToast("Consultation room added.", "success");
+        document.getElementById("roomForm").reset();
+        loadRooms();
+    } catch (err) {
+        window.showOpToast(err.message, "error");
+    }
+});
+
+window.toggleRoom = async function (id, nextVal) {
+    await window.opFetch("/hospital/api/rooms/" + id, { method: "PUT", body: { is_available: nextVal } });
+    loadRooms();
+};
+
+window.deleteRoom = async function (id) {
+    await window.opFetch("/hospital/api/rooms/" + id, { method: "DELETE" });
+    loadRooms();
+};
+
+loadSvcOpts();
+loadRooms();
+</script>
+{% endblock %}
