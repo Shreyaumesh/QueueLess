@@ -22,7 +22,17 @@
         </div>
         <span class="badge" id="trStatusBadge">-</span>
     </div>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:16px; padding:14px; border-radius:12px; background:var(--glass-panel);">
+    <div id="trWaitBanner" style="margin-top:14px; padding:14px 16px; border-radius:12px; background:linear-gradient(135deg, rgba(124,58,237,0.22), rgba(59,130,246,0.18)); border:1px solid var(--border-glow); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <div style="font-size:11.5px; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em;">Estimated Waiting Time</div>
+            <div style="font-size:22px; font-weight:800; color:var(--text-primary);" id="trWaitHighlight">-</div>
+        </div>
+        <div style="text-align:right;">
+            <div style="font-size:12px; color:var(--text-secondary);" id="trTurnTime"></div>
+            <div style="font-size:12px; color:var(--text-muted);" id="trAlreadyWaited"></div>
+        </div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:14px; padding:14px; border-radius:12px; background:var(--glass-panel);">
         <div><div style="font-size:11.5px; color:var(--text-muted);">Hospital / Clinic</div><strong id="trHospital">-</strong></div>
         <div><div style="font-size:11.5px; color:var(--text-muted);">Service</div><strong id="trService">-</strong></div>
         <div><div style="font-size:11.5px; color:var(--text-muted);">People Ahead</div><strong id="trAhead">-</strong></div>
@@ -51,7 +61,20 @@ async function fetchTracking(code) {
         document.getElementById("trHospital").textContent = t.hospital_name + " (" + t.locality + ")";
         document.getElementById("trService").textContent = t.service_name;
         document.getElementById("trAhead").textContent = t.status === "Waiting" ? t.people_ahead : "0";
-        document.getElementById("trWait").textContent = t.status === "Waiting" && t.estimated_wait_mins !== null ? ("~" + Math.round(t.estimated_wait_mins) + " mins") : "-";
+        var waitText = "-";
+        if (t.status === "Waiting") {
+            waitText = t.estimated_wait_mins !== null ? ("~" + Math.round(t.estimated_wait_mins) + " mins") : "Doctor unavailable";
+        } else if (t.status === "Called") {
+            waitText = "Called Now (0 mins)";
+        } else if (t.status === "In Consultation") {
+            waitText = "In Consultation";
+        }
+        document.getElementById("trWait").textContent = waitText;
+        document.getElementById("trWaitHighlight").textContent = t.status === "Waiting"
+            ? (t.estimated_wait_mins !== null ? ("~" + Math.round(t.estimated_wait_mins) + " minutes") : (t.wait_message || "Doctor unavailable"))
+            : (t.wait_message || t.status);
+        document.getElementById("trTurnTime").textContent = t.expected_turn_time ? ("Expected turn: ~" + t.expected_turn_time) : "";
+        document.getElementById("trAlreadyWaited").textContent = "Already waited: " + (t.already_waited_mins || 0) + " min(s)";
         document.getElementById("trDoctor").textContent = t.assigned_doctor_name || "Assigned at turn";
         document.getElementById("trRoom").textContent = t.room_name || "-";
         document.getElementById("trUpdated").textContent = "Last updated: " + t.last_updated + " (auto-refreshing every 5s)";

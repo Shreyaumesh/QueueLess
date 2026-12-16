@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, render_template, request
 from werkzeug.security import generate_password_hash
 from database.hospital_db import get_op_db, op_transaction
@@ -305,8 +305,20 @@ def track_token():
     if not tok:
         return jsonify({"error": "No visit found for this tracking code."}), 404
 
+    now = datetime.now()
+    already_waited_mins = 0
+    if tok["arrival_time"]:
+        try:
+            arr_dt = datetime.strptime(tok["arrival_time"], "%Y-%m-%d %H:%M:%S")
+            already_waited_mins = max(0, round((now - arr_dt).total_seconds() / 60.0))
+        except ValueError:
+            already_waited_mins = 0
+
     people_ahead = 0
     predicted_wait = tok["estimated_wait_mins"]
+    expected_turn_time = None
+    wait_message = ""
+
     if tok["status"] == "Waiting":
         est = estimate_service_wait(
             db,
@@ -318,6 +330,22 @@ def track_token():
         if est:
             people_ahead = est["people_ahead"]
             predicted_wait = est["predicted_wait_mins"]
+            if predicted_wait is not None:
+                expected_turn_time = (now + timedelta(minutes=predicted_wait)).strftime("%I:%M %p")
+                wait_message = f"Estimated wait: ~{predicted_wait} min(s) (expected turn around {expected_turn_time})"
+            else:
+                wait_message = est.get("status_label") or "Doctor currently unavailable"
+    elif tok["status"] == "Called":
+        predicted_wait = 0
+        wait_message = "Your token has been called! Please proceed to the consultation room."
+    elif tok["status"] == "In Consultation":
+        predicted_wait = 0
+        wait_message = "Your consultation is currently in progress."
+    elif tok["status"] == "Completed":
+        predicted_wait = 0
+        wait_message = "Your consultation is completed."
+    else:
+        wait_message = f"Current token status: {tok['status']}"
 
     return jsonify({
         "token": {
@@ -332,8 +360,11 @@ def track_token():
             "status": tok["status"],
             "people_ahead": people_ahead,
             "estimated_wait_mins": predicted_wait,
+            "expected_turn_time": expected_turn_time,
+            "already_waited_mins": already_waited_mins,
+            "wait_message": wait_message,
             "arrival_time": tok["arrival_time"],
-            "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "last_updated": now.strftime("%Y-%m-%d %H:%M:%S"),
         }
     }), 200
 

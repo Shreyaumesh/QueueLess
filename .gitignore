@@ -5,3 +5,4 @@ __pycache__/
 .DS_Store
 database/*.db-wal
 database/*.db-shm
+database/*.backup*
